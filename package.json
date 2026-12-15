@@ -1,0 +1,16 @@
+{
+  "name": "devx-control",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "start": "node server.js",
+    "demo": "node scripts/demo.mjs",
+    "test": "node scripts/test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "Self-hosted control panel for Docker apps and servers (zero dependencies; Windows, macOS, Linux)"
+}

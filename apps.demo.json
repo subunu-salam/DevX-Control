@@ -1,0 +1,14 @@
+{
+  "serverIp": "203.0.113.10",
+  "infra": {"caddy": "caddy", "protected": ["caddy", "devx-control"]},
+  "apps": [
+    {"id":"nexus","name":"Nexus","tagline":"Supermarket storefront and admin","stack":"Node, Postgres","dir":"nexus","envFile":".env","repo":"example/nexus","urls":[{"label":"Web","url":"https://nexus.example.com"}],"containers":["nexus","nexus-db"],"db":{"type":"postgres","container":"nexus-db"}},
+    {"id":"voicebite","name":"VoiceBite","tagline":"Voice food ordering","stack":"Node, Python","dir":"voicebite","envFile":".env","repo":"example/voicebite","urls":[{"label":"Web","url":"https://voicebite.example.com"}],"containers":["voicebite-agent","voicebite-web"]},
+    {"id":"jewelry","name":"Jewelry Boutique","tagline":"Boutique store and CRM","stack":"Node, Postgres","dir":"jewelry","envFile":".env","repo":"example/jewelry","urls":[{"label":"Web","url":"https://jewelry.example.com"}],"containers":["jewelry-boutique","jewelry-api","jewelry-crm","jewelry-db"],"db":{"type":"postgres","container":"jewelry-db"}},
+    {"id":"greenloop","name":"GreenLoop","tagline":"Waste logistics CRM","stack":"Node, SQLite","dir":"greenloop","envFile":".env","repo":"example/greenloop","urls":[{"label":"Web","url":"https://greenloop.example.com"}],"containers":["greenloop"],"db":{"type":"sqlite","volume":"greenloop-data"}},
+    {"id":"aquaos","name":"AquaOS","tagline":"Water delivery","stack":"Node","dir":"aquaos","envFile":".env","repo":"example/aquaos","urls":[{"label":"Web","url":"https://aquaos.example.com"}],"containers":["aquaos"]},
+    {"id":"exotic-cars","name":"Exotic Cars","tagline":"Car rental","stack":"Node, Postgres","dir":"exotic-cars","envFile":".env","repo":"example/exotic-cars","urls":[{"label":"Web","url":"https://exotic-cars.example.com"}],"containers":["exotic-cars","exotic-db"],"db":{"type":"postgres","container":"exotic-db"}},
+    {"id":"school-intel","name":"School Intel","tagline":"School analytics","stack":"Node","dir":"school-intel","envFile":".env","repo":"example/school-intel","urls":[{"label":"Web","url":"https://school-intel.example.com"}],"containers":["school-intel"]},
+    {"id":"terrakit","name":"TerraKit","tagline":"Land survey tools","stack":"Node","dir":"terrakit","envFile":".env","repo":"example/terrakit","urls":[{"label":"Web","url":"https://terrakit.example.com"}],"containers":["terrakit"]}
+  ]
+}
