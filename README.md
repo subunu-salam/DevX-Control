@@ -24,8 +24,14 @@ Then open http://localhost:3000. Setup creates a `.env` with fresh secrets and p
 - **Apps:** none are registered at first. Add them from the dashboard (Create or Onboard), or list them in `apps.json`.
 
 ## Deploy on Vercel (demo only)
-Vercel has no Docker and no permanent disk, so the panel always runs there with the sample apps in `apps.demo.json`, and changes reset when the instance restarts.
-Import the repo in Vercel and set `INIT_USERS`, `INIT_PASSWORD`, `SESSION_SECRET` and `VAULT_KEY`. `vercel.json` handles the build. To manage real apps, use one of the installs above.
+Vercel has no Docker, so the panel always runs there with the sample apps in `apps.demo.json` and simulated containers. To manage real apps, use one of the installs above.
+
+1. Import the repo in Vercel. `vercel.json` handles the build.
+2. Set `INIT_USERS`, `INIT_PASSWORD`, `SESSION_SECRET` and `VAULT_KEY`.
+3. Connect a **private** Blob store to the project. It keeps settings, users, saved logins, themes, drafts and job logs. Without it, changes are lost whenever Vercel restarts the app.
+
+`/healthz` shows `"storage":"ok"` when saving works. Changing `INIT_PASSWORD` and redeploying resets the first admin's password. Keep `VAULT_KEY` the same, or saved logins and connections can no longer be read.
+Anything that runs `git` or `docker` (onboarding a repo, Autopilot fixes, real deploys) needs a server.
 
 ## Features
 - **Fleet:** radar, health, CPU/memory, response history, start/stop/restart per app.

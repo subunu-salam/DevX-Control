@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "",
+  "installCommand": "npm ci --prefix vercel --no-audit --no-fund",
   "buildCommand": "node scripts/vercel-build.mjs"
 }

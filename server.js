@@ -1618,17 +1618,18 @@ setTimeout(() => { healRoutes().catch(() => {}); }, 40000).unref();
 setInterval(() => { healRoutes().catch(() => {}); }, 600000).unref();
 setInterval(() => { onboard.heal((m) => console.log(m)).catch(() => {}); }, 600000).unref();
 gitx.start(+env.GIT_CHECK_MIN || 5);
-setInterval(() => {
+const giftTimer = setInterval(() => {
   for (const a of registry.apps) {
     if (!settings.orbit(a.id).gift) continue;
     orbit.giftPrepare(a).then((g) => { if (g?.state === 'pending' && g.item) notify(`Weekly gift for ${a.name}: ${g.item.title}. Open Orbit to approve, reject or snooze it.`); }).catch(() => {});
   }
-}, 60 * 60 * 1000).unref();
+}, 60 * 60 * 1000); giftTimer.unref();
+const stop = () => { monitor.stop(); autopilot.stop(); gitx.stop(); clearInterval(giftTimer); };
 // On Vercel, vercel/index.js passes requests in and the platform owns the socket and the process.
 if (!env.VERCEL) {
   const server = app.listen(PORT, () => console.log(`DevX Control on :${PORT}${DEMO ? ' (DEMO MODE)' : ''}`));
-  const shutdown = () => { monitor.stop(); autopilot.stop(); gitx.stop(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
+  const shutdown = () => { stop(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
   process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
 }
 
-export { app, monitor, auth };
+export { app, monitor, auth, users, stop };

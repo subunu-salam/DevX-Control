@@ -15,7 +15,7 @@ fs.mkdirSync(fn, { recursive: true });
 fs.cpSync(path.join(root, 'public'), path.join(out, 'static'), { recursive: true, filter: noJarvis });
 for (const f of ['server.js', 'package.json', 'openapi.yaml', 'apps.demo.json', 'vercel', 'lib', 'public/js/lib'])
   fs.cpSync(path.join(root, f), path.join(fn, f), { recursive: true, filter: noJarvis });
-json(path.join(fn, '.vc-config.json'), { runtime: 'nodejs22.x', handler: 'vercel/index.js', launcherType: 'Nodejs', shouldAddHelpers: false, supportsResponseStreaming: true, maxDuration: 60 });
+json(path.join(fn, '.vc-config.json'), { runtime: 'nodejs22.x', handler: 'vercel/index.js', launcherType: 'Nodejs', shouldAddHelpers: false, supportsResponseStreaming: true, maxDuration: 300 });
 
 // Same headers server.js sends, for the pages Vercel serves directly.
 const headers = {

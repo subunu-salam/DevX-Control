@@ -1,8 +1,10 @@
-// Vercel entry point. Vercel has no Docker daemon and no permanent disk, so the panel runs in demo mode here:
-// sample apps, simulated containers, and state that lives in /tmp until the instance is recycled.
+// Vercel entry point. Vercel has no Docker daemon, so the panel runs in demo mode here: sample apps and simulated containers.
+// What people change (settings, logins, themes, users, drafts, job logs) is kept in a private Blob store, see state.js.
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { makeState, blobStore } from './state.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = process.env;
@@ -11,25 +13,115 @@ env.DATA_DIR ||= '/tmp/devx-control';
 env.APPS_DIR ||= '/tmp/devx-apps';
 env.APPS_JSON ||= path.join(root, 'apps.demo.json');
 env.AUTO_BACKUP ||= '0';
+const dir = env.DATA_DIR;
+env.JOB_DIR ||= path.join(dir, 'jobs');
+const at = (f) => path.join(dir, f);
+const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const hasStore = () => !!(env.BLOB_READ_WRITE_TOKEN || env.BLOB_STORE_ID || env.STATE_STORE);
 
-let boot;
+let cur = null; let boot = null; let reloads = 0; let demo = null; let jobsPending = () => false;
+let state = null; let storage = 'off'; let active = 0; let syncing = null; let saving = Promise.resolve();
+
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(at(f), 'utf8')); } catch { return null; } };
+const writeJson = (f, o) => fs.writeFileSync(at(f), JSON.stringify(o), { mode: 0o600 });
+const DEMO_PARTS = ['fleet', 'tables', 'docs'];
+const demoToDisk = () => writeJson('demo.json', Object.fromEntries(DEMO_PARTS.map((k) => [k, demo[k].snapshot()])));
+const demoFromDisk = () => { const j = readJson('demo.json'); if (j) DEMO_PARTS.forEach((k) => demo[k].restore(j[k])); };
+
+/** First run: skip the checklist (it installs things on a real server) and switch on the optional Orbit features for the sample apps. */
+function seed() {
+  if (!fs.existsSync(at('setup.json'))) writeJson('setup.json', { done: true, by: 'vercel', at: Date.now() });
+  if (!fs.existsSync(at('settings.json'))) {
+    const on = Object.fromEntries(['debt', 'dna', 'proving', 'ghosts', 'universes', 'revenue', 'mirror', 'brain', 'gift', 'talk', 'rooms', 'orbit'].map((k) => [k, true]));
+    const { apps } = JSON.parse(fs.readFileSync(env.APPS_JSON, 'utf8'));
+    writeJson('settings.json', { autoPull: {}, orbitApps: Object.fromEntries(apps.map((a) => [a.id, on])) });
+  }
+}
+/** Saved accounts outlive a deploy. If INIT_PASSWORD was changed in Vercel since, that new password wins for the first admin. */
+function applyPassword(users) {
+  const mark = crypto.createHmac('sha256', env.SESSION_SECRET).update(env.INIT_PASSWORD).digest('hex');
+  const was = readJson('seed.json')?.mark;
+  if (was === mark) return;
+  if (was) users.setPassword((env.INIT_USERS || 'admin').split(',')[0].trim().toLowerCase(), env.INIT_PASSWORD);
+  writeJson('seed.json', { mark });
+}
+
+async function load() {
+  demoFromDisk();
+  const m = await import(`../server.js?r=${reloads++}`);
+  applyPassword(m.users);
+  await m.monitor.tick();
+  cur = m;
+}
+
 const start = () => (boot ||= (async () => {
   // No fallback password: a public panel must never start with the one printed in the README.
   for (const k of ['INIT_PASSWORD', 'SESSION_SECRET']) if (!env[k]) throw new Error(`Set ${k} in the Vercel project settings, then redeploy.`);
-  // Skip the first-run checklist: pulling images and installing Ollama need a real server.
-  fs.mkdirSync(env.DATA_DIR, { recursive: true });
-  fs.writeFileSync(path.join(env.DATA_DIR, 'setup.json'), JSON.stringify({ done: true, by: 'vercel', at: Date.now() }));
-  const { app, monitor } = await import('../server.js');
-  await monitor.tick();
-  return { app, monitor };
+  fs.mkdirSync(dir, { recursive: true });
+  const [{ docker }, { demoTables }, { demoDocs }, jobs] = await Promise.all([import('../lib/docker.js'), import('../lib/dbx.js'), import('../lib/mongox.js'), import('../lib/jobs.js')]);
+  demo = { fleet: docker, tables: demoTables, docs: demoDocs }; jobsPending = jobs.jobsPending;
+  if (hasStore()) {
+    try {
+      const store = env.STATE_STORE ? (await import(env.STATE_STORE)).default : await blobStore(`state/${env.VERCEL_ENV || 'local'}.json.gz`);
+      state = makeState({ dir, store });
+      (await state.fetch())?.(); storage = 'ok';
+    } catch (e) { state = null; storage = 'error'; console.error('saved data not loaded:', e.name, e.message); }
+  }
+  seed();
+  await load();
+})().catch((e) => { boot = null; throw e; }));
+
+/** Pick up changes saved by another copy of the app. */
+const sync = () => (syncing ||= (async () => {
+  try {
+    const apply = await state.fetch(); storage = 'ok';
+    if (!apply || active) return;
+    cur.stop(); apply(); await load();
+  } catch (e) { storage = 'error'; console.error('saved data not refreshed:', e.name, e.message); } finally { syncing = null; }
 })());
+
+const save = () => (saving = saving.then(async () => {
+  if (!state) return;
+  try { cur.monitor.save(); demoToDisk(); const merged = await state.save(); storage = 'ok'; if (merged) { cur.stop(); await load(); } } catch (e) { storage = 'error'; console.error('changes not saved:', e.name, e.message); }
+}));
+
+const jobsDone = async (ms) => { const end = Date.now() + ms; while (jobsPending() && Date.now() < end) await sleep(100); };
+/** Keep this copy running after the reply, so longer jobs can finish. */
+const later = (p) => { const ctx = globalThis[Symbol.for('@vercel/request-context')]?.get?.(); if (ctx?.waitUntil) ctx.waitUntil(p); };
+
+/** Hold back the end of a reply until the change behind it is saved, and tell the browser which version it has seen. */
+function saveBeforeReply(req, res) {
+  active++;
+  const end = res.end.bind(res); let left = false;
+  const leave = () => { if (!left) { left = true; active--; } };
+  res.end = (...args) => {
+    (async () => {
+      await jobsDone(8000); await save();
+      if (jobsPending()) later(jobsDone(240000).then(save));
+      if (state && !res.headersSent) {
+        const had = res.getHeader('Set-Cookie'); const mine = `dc_v=${state.version}; Path=/; HttpOnly; Secure; SameSite=Strict`;
+        res.setHeader('Set-Cookie', [...(had ? [had].flat() : []), mine]);
+      }
+    })().catch((e) => console.error(e.message)).finally(() => { leave(); end(...args); });
+    return res;
+  };
+  res.on('close', leave);
+}
 
 export default async function handler(req, res) {
   try {
-    const { app, monitor } = await start();
-    // Timers pause while an instance is idle, so refresh before answering if the last sample is old.
-    if (Date.now() - monitor.lastTick > 20000) await monitor.tick();
-    app.handle(req, res);
+    await start();
+    if (syncing) await syncing;
+    const url = req.url.split('?')[0];
+    if (url === '/healthz') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ ok: true, lastTick: cur.monitor.lastTick, storage })); }
+    if (state) {
+      const seen = +(/(?:^|;\s*)dc_v=(\d+)/.exec(req.headers.cookie || '')?.[1] || 0);
+      if (seen > state.version || (url === '/api/v1/session' && req.method === 'GET')) await sync(); // newer data exists, or a page was just opened
+    }
+    // Timers pause while a copy is idle, so refresh before answering if the last sample is old.
+    if (Date.now() - cur.monitor.lastTick > 20000) await cur.monitor.tick();
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) saveBeforeReply(req, res);
+    cur.app.handle(req, res);
   } catch (e) {
     console.error('startup failed:', e.message);
     res.statusCode = 503; res.setHeader('Content-Type', 'text/plain'); res.end('DevX Control is not configured yet. Check the deployment logs.');
