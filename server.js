@@ -56,6 +56,8 @@ import { makeLocalAgent } from './lib/localagent.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const env = process.env;
 const DEMO = !!env.DEMO;
+/** Sample data is only ever used for sample apps, never for a watched real one. */
+const sim = (a) => DEMO && !a?.hosted;
 const PORT = +env.PORT || 3000;
 const DATA_DIR = env.DATA_DIR || path.join(here, 'data');
 const APPS_DIR = env.APPS_DIR || path.join(os.homedir(), 'devx-apps');
@@ -161,7 +163,7 @@ const previewHandler = async (req, res, next) => {
   if (!previewLib.pathOk(p)) return res.status(400).type('text/plain').send('Bad path');
   const base = `/preview/${a.id}/${tok}`;
   try {
-    if (DEMO) { if (p !== '/' && !/^\/(menu|contact)$/.test(p)) return res.status(404).type('text/plain').send('Not found'); return res.type('html').send(injectUniverse(previewLib.rewriteHtml(previewLib.DEMO_PAGE, base, { real: p }), a, search)); }
+    if (sim(a)) { if (p !== '/' && !/^\/(menu|contact)$/.test(p)) return res.status(404).type('text/plain').send('Not found'); return res.type('html').send(injectUniverse(previewLib.rewriteHtml(previewLib.DEMO_PAGE, base, { real: p }), a, search)); }
     const up = previewLib.upstreamOf(a); if (!up) return res.status(502).type('text/plain').send('No address for this app');
     const hasBody = !['GET', 'HEAD'].includes(req.method); const body = hasBody ? await readRaw(req, 2 * 1024 * 1024) : undefined;
     const headers = { 'user-agent': 'DevX-Control-Preview/1.0', accept: req.headers.accept || '*/*', origin: up, referer: `${up}${p}` };
@@ -533,19 +535,26 @@ api.delete('/apps/:id/credentials/:cid', (req, res) => {
 
 /* ---- release notes ---- */
 api.get('/apps/:id/releases', (req, res) => { const a = getApp(req, res); if (!a) return; res.json({ notes: releases.list(a.id), ai: llm.configured(), publicPath: `/whatsnew/${a.id}` }); });
+/** A watched app has no files here: fetch its repo for the length of one task, then remove it again. */
+async function withCode(a, fn) {
+  if (!a.hosted) return fn();
+  if (!a.repo) throw Object.assign(new Error('Add a GitHub repo to this app first.'), { status: 409 });
+  const free = await publicGit.checkout(a.repo, a.path, await github.cloneToken(a.repo));
+  try { return await fn(); } finally { free(); }
+}
 api.post('/apps/:id/releases/generate', async (req, res) => {
   const a = getApp(req, res); if (!a) return;
-  try { res.status(201).json(await releases.generate(a, { useAi: req.body?.useAi !== false })); }
+  try { res.status(201).json(await withCode(a, () => releases.generate(a, { useAi: req.body?.useAi !== false }))); }
   catch (e) { return problem(res, e.status || 500, 'release-notes', 'Could not write release notes', e.message); }
 });
 api.put('/apps/:id/releases/:nid', (req, res) => { const a = getApp(req, res); if (!a) return; const n = releases.update(a.id, req.params.nid, req.body || {}); if (!n) return notFound(res, 'Release note'); audit('release', a.id, `${n.published ? 'Published' : 'Edited'} release notes "${n.title}" for ${a.name}`, 'info'); res.json(n); });
 api.delete('/apps/:id/releases/:nid', (req, res) => { const a = getApp(req, res); if (!a) return; if (!releases.remove(a.id, req.params.nid)) return notFound(res, 'Release note'); res.status(204).end(); });
 
 /* ---- upgrade suggestions ---- */
-api.get('/apps/:id/upgrades', (req, res) => { const a = getApp(req, res); if (!a) return; res.json({ ...upgrades.get(a.id), ai: llm.configured(), canApply: !!a.repo || !!process.env.DEMO }); });
+api.get('/apps/:id/upgrades', (req, res) => { const a = getApp(req, res); if (!a) return; res.json({ ...upgrades.get(a.id), ai: llm.configured(), canApply: !!a.repo || sim(a) }); });
 api.post('/apps/:id/upgrades/scan', async (req, res) => {
   const a = getApp(req, res); if (!a) return;
-  try { res.json({ ...(await upgrades.scan(a, { useAi: req.body?.useAi !== false })), ai: llm.configured(), canApply: !!a.repo || !!process.env.DEMO }); }
+  try { res.json({ ...(await withCode(a, () => upgrades.scan(a, { useAi: req.body?.useAi !== false }))), ai: llm.configured(), canApply: !!a.repo || sim(a) }); }
   catch (e) { return problem(res, e.status || 500, 'upgrades', 'Could not scan for upgrades', e.message); }
 });
 api.post('/apps/:id/upgrades/:sid/apply', async (req, res) => {
@@ -559,7 +568,7 @@ api.post('/apps/:id/upgrades/:sid/dismiss', (req, res) => { const a = getApp(req
 api.get('/themes', (req, res) => res.json({ themes: themes.list(), assignments: themes.assignments(), fonts: themeLib.FONT_KEYS }));
 api.post('/themes', (req, res) => { try { const t = themes.create(req.body || {}); audit('theme', null, `Theme "${t.name}" created`, 'info'); res.status(201).json({ ...t, report: themeLib.report(t) }); } catch (e) { return badRequest(res, e.message); } });
 api.delete('/themes/:tid', (req, res) => { const t = themes.get(req.params.tid); if (!t) return notFound(res, 'Theme'); if (t.builtin) return conflict(res, 'Built-in themes cannot be deleted.'); themes.remove(t.id); res.status(204).end(); });
-api.get('/apps/:id/theme', (req, res) => { const a = getApp(req, res); if (!a) return; res.json({ theme: themes.assigned(a.id), canApply: !!a.repo || !!process.env.DEMO }); });
+api.get('/apps/:id/theme', (req, res) => { const a = getApp(req, res); if (!a) return; res.json({ theme: themes.assigned(a.id), canApply: !!a.repo || sim(a) }); });
 const resolveTheme = (id, accent) => { const t = lab.find(String(id || '')); if (!t) return null; return /^#[0-9a-f]{6}$/i.test(accent || '') ? { ...t, accent: labLib.ensureContrast(accent.toLowerCase(), t.bg, 3) } : t; };
 const STRENGTHS = ['soft', 'full', 'total'];
 api.get('/themes/lab', (req, res) => { const q = req.query; res.json({ ...lab.browse({ q: String(q.q || '').slice(0, 60), mode: ['dark', 'light'].includes(q.mode) ? q.mode : '', pack: String(q.pack || '').slice(0, 40), offset: Math.max(0, +q.offset || 0), limit: Math.min(120, +q.limit || 60) }), sources: lab.status(), genStyles: labLib.GEN_STYLES }); });
@@ -578,7 +587,7 @@ api.post('/apps/:id/theme/apply', async (req, res) => {
   try {
     if (b.stylesheet) {
       const s = lab.stylesheet(String(b.stylesheet)); if (!s) return notFound(res, 'Stylesheet');
-      if (process.env.DEMO) { name = s.name; assets = [{ name: 'devx-theme.css', content: '/* demo */' }]; } else {
+      if (sim(a)) { name = s.name; assets = [{ name: 'devx-theme.css', content: '/* demo */' }]; } else {
         const r = await fetch(s.href, { signal: AbortSignal.timeout(20000) }); if (!r.ok) return problem(res, 502, 'theme', 'Could not download that stylesheet', `The library answered ${r.status}.`);
         const css = await r.text(); if (css.length > 800000) return badRequest(res, 'That stylesheet is too large.'); name = s.name; assets = [{ name: 'devx-theme.css', content: `/* ${s.name} from ${s.href} */\n${css}` }];
       }
@@ -589,7 +598,7 @@ api.post('/apps/:id/theme/apply', async (req, res) => {
       explain = `Applied the ${t.name} theme (${strength}) to the whole project with devx-theme.css${strength === 'total' ? ' and devx-theme.js' : ''}.`;
       themes.assign(a.id, t.id);
     }
-    const run = process.env.DEMO ? { id: 'demo-run' } : await autopilot.task(a.id, `Apply the "${name}" theme to the whole project`, 'Adds a stylesheet linked last in every page. No layout, text or behaviour changes.', '', { assets, explain, report: { title: `Apply the "${name}" theme`, summary: explain, cause: 'You chose a new look for the project.', frontend: ['Colors, fonts, buttons, tables, forms and cards follow the new theme on every page.'], backend: ['No change.'], risk: 'low' } });
+    const run = sim(a) ? { id: 'demo-run' } : await autopilot.task(a.id, `Apply the "${name}" theme to the whole project`, 'Adds a stylesheet linked last in every page. No layout, text or behaviour changes.', '', { assets, explain, report: { title: `Apply the "${name}" theme`, summary: explain, cause: 'You chose a new look for the project.', frontend: ['Colors, fonts, buttons, tables, forms and cards follow the new theme on every page.'], backend: ['No change.'], risk: 'low' } });
     audit('theme', a.id, `Theme "${name}" (${strength}) sent to Autopilot for ${a.name}`, 'info'); res.status(202).json({ ok: true, run: run?.id || null });
   } catch (e) { return problem(res, e.status || 500, 'theme', 'Could not start the restyle', e.message); }
 });
@@ -615,10 +624,10 @@ api.get('/apps/:id/look', async (req, res) => {
   const meta = `${a.name || ''} ${a.desc || a.description || ''} ${(a.tags || []).join(' ')} ${a.stack || ''} ${a.repo || ''}`;
   let business = dnaLib.classifyBusiness(meta);
   if (business.guess) { try { const { html } = await fetchSiteStyle(a); const txt = `${/<title[^>]*>([^<]*)/i.exec(html)?.[1] || ''} ${/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)/i.exec(html)?.[1] || ''} ${[...html.matchAll(/<h[12][^>]*>([^<]*)/gi)].slice(0, 6).map((m) => m[1]).join(' ')}`; const b2 = dnaLib.classifyBusiness(`${meta} ${txt}`); if (!b2.guess) business = { ...b2, reason: `${b2.reason} on its site` }; } catch { /* keep the guess */ } }
-  res.json({ business, cats: dnaLib.CATS.map((c) => ({ id: c.id, label: c.label })), current: mine, others, apps: registry.apps.filter((x) => x.id !== a.id).map((x) => ({ id: x.id, name: x.name })), canApply: !!a.repo || !!process.env.DEMO, total: kitLib.KITS.length });
+  res.json({ business, cats: dnaLib.CATS.map((c) => ({ id: c.id, label: c.label })), current: mine, others, apps: registry.apps.filter((x) => x.id !== a.id).map((x) => ({ id: x.id, name: x.name })), canApply: !!a.repo || sim(a), total: kitLib.KITS.length });
 });
 async function fetchSiteStyle(a) {
-  if (process.env.DEMO) return { html: previewLib.DEMO_PAGE, css: '' };
+  if (sim(a)) return { html: previewLib.DEMO_PAGE, css: '' };
   const up = previewLib.upstreamOf(a); if (!up) throw Object.assign(new Error('This app has no address to read the look from.'), { status: 409 });
   const get = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(8000), redirect: 'follow', headers: { 'user-agent': 'DevX-Control-LookSampler' } }); if (!r.ok) throw new Error(`${u} answered ${r.status}`); return (await r.text()).slice(0, 400000); };
   const html = await get(`${up}/`); let css = '';
@@ -654,7 +663,7 @@ api.post('/apps/:id/look/apply', async (req, res) => {
     assets.push({ name: 'devx-theme.js', content: `/* ${kit.name} role detector and motion - generated by DevX Control */\n${dna ? dnaBundle.roles + '\n' + dnaBundle.js : kitLib.kitRolesJs(kit)}` });
     const rebuild = b.depth === 'rebuild';
     const spec = rebuild ? kitRebuildSpec(kit, css, dna ? dnaLib.dnaDescribe(dna) : '') : '';
-    const run = process.env.DEMO ? { id: 'demo-run' } : await autopilot.task(a.id, rebuild ? `Redesign the whole project in the "${kit.name}" UI kit` : `Apply the "${kit.name}" look to the whole project`, rebuild ? 'Rewrites the components so they are built like the kit, and adds the kit stylesheet and script as a safety net.' : 'Adds a stylesheet and a small script linked last in every page. No layout, text or behaviour changes.', spec, { assets, explain, report: { title: `Apply the "${kit.name}" look`, summary: explain, cause: 'You chose a new look for the project.', frontend: ['Colours, fonts, buttons, forms, tables, cards and navigation follow the new kit on every page.'], backend: ['No change.'], risk: 'low' } });
+    const run = sim(a) ? { id: 'demo-run' } : await autopilot.task(a.id, rebuild ? `Redesign the whole project in the "${kit.name}" UI kit` : `Apply the "${kit.name}" look to the whole project`, rebuild ? 'Rewrites the components so they are built like the kit, and adds the kit stylesheet and script as a safety net.' : 'Adds a stylesheet and a small script linked last in every page. No layout, text or behaviour changes.', spec, { assets, explain, report: { title: `Apply the "${kit.name}" look`, summary: explain, cause: 'You chose a new look for the project.', frontend: ['Colours, fonts, buttons, forms, tables, cards and navigation follow the new kit on every page.'], backend: ['No change.'], risk: 'low' } });
     themes.assign(a.id, null); themes.assignLook(a.id, dna ? { kit: kit.id, name: kit.name } : { kit: kitLib.kitById(kit.id) ? kit.id : 'custom', name: kit.name, ...(kitLib.kitById(kit.id) && !b.accent ? {} : { def: kit }) });
     audit('theme', a.id, `UI kit "${kit.name}" (${how}) sent to Autopilot for ${a.name}`, 'info'); res.status(202).json({ ok: true, run: run?.id || null, kit: kitSummary(kit) });
   } catch (e) { return problem(res, e.status || 500, 'look', 'Could not start the restyle', e.message); }
@@ -684,10 +693,10 @@ api.post('/design/component', (req, res) => {
 api.post('/apps/:id/view-token', (req, res) => {
   const a = getApp(req, res); if (!a) return;
   const p = String(req.body?.path || '/'); if (!previewLib.pathOk(p)) return badRequest(res, 'That page path is not allowed.');
-  if (!process.env.DEMO && !previewLib.upstreamOf(a)) return conflict(res, 'This app has no address the editor can load.');
+  if (!sim(a) && !previewLib.upstreamOf(a)) return conflict(res, 'This app has no address the editor can load.');
   const base = `/preview/${a.id}/${previewLib.mint(secret, a.id)}`; res.json({ base, url: `${base}${p === '/' ? '' : p}` });
 });
-api.get('/apps/:id/pages', async (req, res) => { const a = getApp(req, res); if (!a) return; if (process.env.DEMO) return res.json({ pages: ['/', '/menu', '/contact'] }); const up = previewLib.upstreamOf(a); if (!up) return res.json({ pages: ['/'] }); try { res.json({ pages: await previewLib.discoverPages(up) }); } catch { res.json({ pages: ['/'] }); } });
+api.get('/apps/:id/pages', async (req, res) => { const a = getApp(req, res); if (!a) return; if (sim(a)) return res.json({ pages: ['/', '/menu', '/contact'] }); const up = previewLib.upstreamOf(a); if (!up) return res.json({ pages: ['/'] }); try { res.json({ pages: await previewLib.discoverPages(up) }); } catch { res.json({ pages: ['/'] }); } });
 api.post('/apps/:id/design/code', (req, res) => { const a = getApp(req, res); if (!a) return; try { res.json(designLib.editsToCode(req.body?.edits)); } catch (e) { return badRequest(res, e.message); } });
 api.post('/apps/:id/design/apply', async (req, res) => {
   const a = getApp(req, res); if (!a) return; const body = req.body || {}; let code = { css: '', tailwind: [], textChanges: [], count: 0 };
@@ -701,8 +710,8 @@ api.post('/apps/:id/design/apply', async (req, res) => {
   if (code.textChanges.length) { if (!llm.configured()) { if (!det.assets.length && !det.replacements.length) return conflict(res, 'Changing text in the source needs an AI model (Connections). Style changes do not.'); det.explain += ' Text changes were left out because no AI model is connected.'; } else { det.textNote = code.textChanges.map((t) => `${t.selector}: "${t.before}" -> "${t.after}"`).join('\n'); } }
   try {
     const hasDet = det.assets.length || det.replacements.length;
-    const run = process.env.DEMO ? { id: 'demo-run' } : hasDet ? await autopilot.task(a.id, `Apply ${count} visual change${count === 1 ? '' : 's'} to the site`, 'Exact changes are in the specification.', '', det) : null;
-    if (det.textNote && !process.env.DEMO) { const r2 = await Promise.resolve().then(() => autopilot.task(a.id, 'Change visible text from the visual editor', 'Only the text, nothing else.', `Find each element in the source and change only its visible text:\n${det.textNote}`)).catch(() => null); if (!run) return res.status(202).json({ ok: true, run: r2?.id || null, count }); }
+    const run = sim(a) ? { id: 'demo-run' } : hasDet ? await autopilot.task(a.id, `Apply ${count} visual change${count === 1 ? '' : 's'} to the site`, 'Exact changes are in the specification.', '', det) : null;
+    if (det.textNote && !sim(a)) { const r2 = await Promise.resolve().then(() => autopilot.task(a.id, 'Change visible text from the visual editor', 'Only the text, nothing else.', `Find each element in the source and change only its visible text:\n${det.textNote}`)).catch(() => null); if (!run) return res.status(202).json({ ok: true, run: r2?.id || null, count }); }
     audit('design', a.id, `${count} visual changes sent to Autopilot for ${a.name}`, 'info'); res.status(202).json({ ok: true, run: run?.id || null, count });
   } catch (e) { return problem(res, e.status || 500, 'design', 'Could not start the change', e.message); }
 });
@@ -1392,7 +1401,7 @@ api.post('/onboard/deploy', wrap(async (req, res) => {
 
 /* ---- AI app creator ---- */
 const DRAFT_ID = /^[a-z0-9][a-z0-9-]{1,29}$/;
-api.get('/creator', wrap(async (req, res) => res.json({ templates: Object.entries(creator.TEMPLATES).map(([id, t]) => ({ id, label: t.label, note: t.note })), drafts: await creator.drafts(), starters: creator.STARTERS, ai: llm.configured() || !!process.env.DEMO })));
+api.get('/creator', wrap(async (req, res) => res.json({ templates: Object.entries(creator.TEMPLATES).map(([id, t]) => ({ id, label: t.label, note: t.note })), drafts: await creator.drafts(), starters: creator.STARTERS, ai: llm.configured() || DEMO })));
 api.post('/creator/generate', wrap(async (req, res) => {
   const b = req.body || {}; const id = b.id ? String(b.id) : '';
   if (id && (!DRAFT_ID.test(id) || registry.byId.has(id))) return badRequest(res, registry.byId.has(id) ? `An app called ${id} already exists.` : 'The id must be 2-30 lowercase letters, numbers or dashes.');

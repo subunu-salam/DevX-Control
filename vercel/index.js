@@ -95,7 +95,9 @@ async function selfCheck() {
   const t = (p) => Promise.race([p, sleep(25000).then(() => { throw new Error('timeout'); })]).catch((e) => `failed: ${e.message}`);
   const { github, publicGit, registry, llm } = cur; const live = registry.apps.filter((a) => a.hosted); const repo = live.find((a) => a.repo)?.repo;
   const [repos, tree, model] = await Promise.all([t(github.repos().then((r) => `${r.length} repos`)), repo ? t(publicGit.tree(repo).then((r) => `${r.files.length} files`)) : 'no repo', llm.configured() ? t(llm.chat([{ role: 'user', content: 'Reply with the word ok.' }], { maxTokens: 60, timeout: 20000 }).then(() => 'answers')) : 'not connected']);
-  console.log('self-check', JSON.stringify({ storage, saved: !!state?.version, live: live.length, up: live.filter((a) => cur.monitor.status[a.id] === 'healthy').length, repos, tree, ai: model }));
+  const preview = await t(Promise.all(live.map(async (x) => { try { const r = await fetch(x.urls[0].url, { signal: AbortSignal.timeout(12000) }); return [x.id, r.status, /<html|<!doctype/i.test(await r.text())]; } catch (e) { return [x.id, e.name, false]; } })).then((l) => ({ ready: l.filter(([, st, h]) => st === 200 && h).length, not: l.filter(([, st, h]) => st !== 200 || !h).map(([id, st]) => `${id} ${st}`) })));
+  const one = live.find((x) => x.repo); const code = one ? await t(publicGit.checkout(one.repo, `${one.path}-check`, process.env.GITHUB_TOKEN || '').then((free) => { free(); return 'ok'; })) : 'no repo';
+  console.log('self-check', JSON.stringify({ preview, code, storage, saved: !!state?.version, live: live.length, up: live.filter((a) => cur.monitor.status[a.id] === 'healthy').length, repos, tree, ai: model }));
 }
 
 /** Pick up changes saved by another copy of the app. */
@@ -150,7 +152,7 @@ export default async function handler(req, res) {
     }
     // Timers pause while a copy is idle, so refresh before answering if the last sample is old.
     if (Date.now() - cur.monitor.lastTick > 20000) await cur.monitor.tick();
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) saveBeforeReply(req, res);
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !url.startsWith('/preview/')) saveBeforeReply(req, res);
     cur.app.handle(req, res);
   } catch (e) {
     console.error('startup failed:', e.message);

@@ -19,7 +19,8 @@ test('watched apps accept public https addresses only', () => {
 });
 test('simulated features are refused for watched apps', () => {
   assert.ok(hostedAllows('/apps/shop')); assert.ok(hostedAllows('/apps/shop/history'));
-  for (const p of ['/apps/shop/restart', '/apps/shop/backup', '/apps/shop/upgrades', '/apps/shop/releases/generate', '/apps/shop/db/tables']) assert.equal(hostedAllows(p), false, p);
+  for (const p of ['/apps/shop/view-token', '/apps/shop/look', '/apps/shop/design/apply', '/apps/shop/upgrades/scan', '/apps/shop/releases/generate']) assert.ok(hostedAllows(p), p);
+  for (const p of ['/apps/shop/restart', '/apps/shop/backup', '/apps/shop/redeploy', '/apps/shop/secrets/reveal', '/apps/shop/db/tables', '/apps/shop/mongo']) assert.equal(hostedAllows(p), false, p);
 });
 test('compose files are read without Docker', () => {
   const s = readCompose('version: "3"\nservices:\n  web:\n    build: .\n    ports:\n      - "8080:3000"\n      - target: 9000\n        published: 9001\n    healthcheck:\n      test: ["CMD", "curl", "http://localhost:3000/healthz"]\n  db:\n    image: postgres:16 # db\n    expose: ["5432"]\nvolumes:\n  data:\n');
@@ -55,4 +56,11 @@ test('basic assistant answers only from live data', () => {
   const apps = [{ name: 'Shop', status: 'down', urls: ['https://s.x'] }, { name: 'Blog', status: 'healthy', ms: 90, urls: [] }];
   assert.match(basicAnswer({ question: 'is everything ok?', apps, events: [], reason: 'R.' }), /1 of 2 apps are running[\s\S]*Shop: down[\s\S]*R\.$/);
   assert.match(basicAnswer({ question: 'how is blog', apps, events: [], reason: '' }), /^Blog: running, 90 ms/);
+});
+
+test('the preview sends responsive images through the preview address too', async () => {
+  const { rewriteHtml, shimJs } = await import('../lib/preview.js');
+  const out = rewriteHtml('<html><head></head><body><img srcset="/_next/image?url=%2Fa.jpg&w=64 1x, /_next/image?url=%2Fa.jpg&w=128 2x"></body></html>', '/preview/x/t');
+  assert.equal(out.match(/\/preview\/x\/t\/_next\/image/g).length, 2);
+  assert.doesNotThrow(() => new Function(shimJs('/preview/x/t', '/')));
 });

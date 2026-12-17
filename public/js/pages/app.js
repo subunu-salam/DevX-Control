@@ -48,7 +48,7 @@ export function appPage(ctx) {
   let app = ctx.fleet.apps.find((a) => a.id === id);
   let detail = null;
   const cleanup = [];
-  const HOSTED_TABS = ['overview', 'source', 'secrets', 'activity'];
+  const HOSTED_TABS = ['overview', 'source', 'secrets', 'visual', 'look', 'upgrades', 'releases', 'activity'];
   const TABS = ALL_TABS.filter(([k]) => (!app.hosted || HOSTED_TABS.includes(k)) && (k !== 'database' || app.hasDb) && (ctx.me?.admin !== false || !['database', 'secrets', 'domain'].includes(k)));
   ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: app.name }]);
 
