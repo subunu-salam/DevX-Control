@@ -46,10 +46,22 @@ function seed() {
 }
 /** Live projects to watch, from LIVE_APPS: a JSON list of { id, name, url, repo }. Only used until the list is saved; after that it is edited in the panel. */
 function seedLive() {
-  if (fs.existsSync(at('projects.json')) || !env.LIVE_APPS) return;
+  if (!env.LIVE_APPS) return false;
+  if (fs.existsSync(at('projects.json'))) return fixAddresses();
   const taken = new Set(JSON.parse(fs.readFileSync(env.APPS_JSON, 'utf8')).apps.map((a) => a.id)); const out = [];
-  try { for (const x of JSON.parse(env.LIVE_APPS)) { try { const a = cleanHosted(x, (id) => taken.has(id)); taken.add(a.id); out.push(a); } catch (e) { console.warn(`LIVE_APPS: ${x?.name || 'entry'} skipped: ${e.message}`); } } } catch { console.error('LIVE_APPS is not valid JSON'); return; }
-  writeJson('projects.json', out);
+  try { for (const x of JSON.parse(env.LIVE_APPS)) { try { const a = cleanHosted(x, (id) => taken.has(id)); taken.add(a.id); out.push(a); } catch (e) { console.warn(`LIVE_APPS: ${x?.name || 'entry'} skipped: ${e.message}`); } } } catch { console.error('LIVE_APPS is not valid JSON'); return false; }
+  writeJson('projects.json', out); return true;
+}
+/** A corrected address in LIVE_APPS reaches the saved list. Projects removed in the panel stay removed. */
+function fixAddresses() {
+  let want; try { want = new Map(JSON.parse(env.LIVE_APPS).map((x) => [x.id, x])); } catch { console.error('LIVE_APPS is not valid JSON'); return; }
+  const list = readJson('projects.json'); if (!Array.isArray(list)) return; let n = 0;
+  const next = list.map((a) => {
+    const x = a.hosted && want.get(a.id); if (!x) return a;
+    try { const c = cleanHosted(x); if (c.urls[0].url === a.urls?.[0]?.url && c.urls[0].path === a.urls[0].path) return a; n++; return { ...a, urls: c.urls, tagline: c.tagline }; } catch { return a; }
+  });
+  if (n) { writeJson('projects.json', next); console.log(`${n} project address(es) updated from LIVE_APPS`); }
+  return n > 0;
 }
 /** Saved accounts outlive a deploy. If INIT_PASSWORD was changed in Vercel since, that new password wins for the first admin. */
 function applyPassword(users) {
@@ -83,19 +95,18 @@ const start = () => (boot ||= (async () => {
     } catch (e) { state = null; storage = 'error'; console.error('saved data not loaded:', e.name, e.message); }
   }
   if (restored) { await load(); state.settle(); } // reading back what was saved is not a change
-  const before = fs.existsSync(at('projects.json'));
-  seed(); seedLive();
-  if (!restored || before !== fs.existsSync(at('projects.json'))) { cur?.stop(); await load(); }
+  seed(); const listChanged = seedLive();
+  if (!restored || listChanged) { cur?.stop(); await load(); }
   if (state) await save(); // keeps anything seeded just now
   later(selfCheck());
 })().catch((e) => { boot = null; throw e; }));
 
 /** One line in the Vercel logs that says which outside parts work. No secrets, no repo contents. */
 async function selfCheck() {
-  const t = (p) => Promise.race([p, sleep(25000).then(() => { throw new Error('timeout'); })]).catch((e) => `failed: ${e.message}`);
+  const t = (p, ms = 25000) => Promise.race([p, sleep(ms).then(() => { throw new Error('timeout'); })]).catch((e) => `failed: ${e.message}`);
   const { github, publicGit, registry, llm } = cur; const live = registry.apps.filter((a) => a.hosted); const repo = live.find((a) => a.repo)?.repo;
   const [repos, tree, model] = await Promise.all([t(github.repos().then((r) => `${r.length} repos`)), repo ? t(publicGit.tree(repo).then((r) => `${r.files.length} files`)) : 'no repo', llm.configured() ? t(llm.chat([{ role: 'user', content: 'Reply with the word ok.' }], { maxTokens: 60, timeout: 20000 }).then(() => 'answers')) : 'not connected']);
-  const preview = await t(Promise.all(live.map(async (x) => { try { const r = await fetch(x.urls[0].url, { signal: AbortSignal.timeout(12000) }); return [x.id, r.status, /<html|<!doctype/i.test(await r.text())]; } catch (e) { return [x.id, e.name, false]; } })).then((l) => ({ ready: l.filter(([, st, h]) => st === 200 && h).length, not: l.filter(([, st, h]) => st !== 200 || !h).map(([id, st]) => `${id} ${st}`) })));
+  const preview = await t(Promise.all(live.map(async (x) => { try { const r = await fetch(x.urls[0].url, { signal: AbortSignal.timeout(75000) }); return [x.id, r.status, /<html|<!doctype/i.test(await r.text())]; } catch (e) { return [x.id, e.name, false]; } })).then((l) => ({ ready: l.filter(([, st, h]) => st === 200 && h).length, not: l.filter(([, st, h]) => st !== 200 || !h).map(([id, st]) => `${id} ${st}`) })), 80000);
   const one = live.find((x) => x.repo); const code = one ? await t(publicGit.checkout(one.repo, `${one.path}-check`, process.env.GITHUB_TOKEN || '').then((free) => { free(); return 'ok'; })) : 'no repo';
   console.log('self-check', JSON.stringify({ preview, code, storage, saved: !!state?.version, live: live.length, up: live.filter((a) => cur.monitor.status[a.id] === 'healthy').length, repos, tree, ai: model }));
 }

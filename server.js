@@ -169,7 +169,7 @@ const previewHandler = async (req, res, next) => {
     const headers = { 'user-agent': 'DevX-Control-Preview/1.0', accept: req.headers.accept || '*/*', origin: up, referer: `${up}${p}` };
     for (const k of ['content-type', 'accept-language', 'x-requested-with', 'authorization', 'x-csrf-token']) if (req.headers[k]) headers[k] = req.headers[k];
     const ck = previewLib.jarGet(tok); if (ck) headers.cookie = ck;
-    const r = await fetch(`${up}${p}${search}`, { method: req.method === 'HEAD' ? 'GET' : req.method, body, redirect: 'manual', signal: AbortSignal.timeout(15000), headers });
+    const r = await fetch(`${up}${p}${search}`, { method: req.method === 'HEAD' ? 'GET' : req.method, body, redirect: 'manual', signal: AbortSignal.timeout(a.hosted ? 60000 : 15000), headers });
     previewLib.jarSet(tok, r.headers.getSetCookie?.());
     if (r.status >= 300 && r.status < 400) { const loc = r.headers.get('location') || '/'; let next2; try { const u = new URL(loc, up); next2 = u.origin === new URL(up).origin || /^\//.test(loc) ? `${base}${u.pathname}${u.search}` : `${base}/`; } catch { next2 = `${base}/`; } return res.status(r.status === 301 || r.status === 308 ? 302 : r.status === 307 ? 307 : 303 === r.status ? 303 : 302).set('Location', next2).end(); }
     const ct = r.headers.get('content-type') || 'application/octet-stream'; const buf = Buffer.from(await r.arrayBuffer());
