@@ -69,6 +69,7 @@ const start = () => (boot ||= (async () => {
   }
   seed();
   await load();
+  if (state && !state.version) await save(); // first launch: proves that saving works
 })().catch((e) => { boot = null; throw e; }));
 
 /** Pick up changes saved by another copy of the app. */
@@ -113,7 +114,7 @@ export default async function handler(req, res) {
     await start();
     if (syncing) await syncing;
     const url = req.url.split('?')[0];
-    if (url === '/healthz') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ ok: true, lastTick: cur.monitor.lastTick, storage })); }
+    if (url === '/healthz') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ ok: true, lastTick: cur.monitor.lastTick, storage, saved: state?.version || null })); }
     if (state) {
       const seen = +(/(?:^|;\s*)dc_v=(\d+)/.exec(req.headers.cookie || '')?.[1] || 0);
       if (seen > state.version || (url === '/api/v1/session' && req.method === 'GET')) await sync(); // newer data exists, or a page was just opened
