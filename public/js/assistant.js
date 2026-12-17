@@ -9,7 +9,7 @@ export function mountAssistant() {
   const fab = h('button', { class: 'dc-ai-fab', type: 'button', 'aria-label': 'Open DevX AI assistant', title: 'DevX AI' }, h('span', { class: 'dc-ai-orbit', 'aria-hidden': 'true' }, '✦'));
   const overlay = h('div', { class: 'dc-ai-overlay', hidden: '' });
   const panel = h('section', { class: 'dc-ai-panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dc-ai-title' });
-  const head = h('header', { class: 'dc-ai-head' }, h('div', { class: 'dc-ai-brand' }, h('span', { class: 'dc-ai-mark', 'aria-hidden': 'true' }, '✦'), h('div', {}, h('strong', { id: 'dc-ai-title' }, 'DevX AI'), h('small', {}, 'Databricks · Qwen local backup'))));
+  const head = h('header', { class: 'dc-ai-head' }, h('div', { class: 'dc-ai-brand' }, h('span', { class: 'dc-ai-mark', 'aria-hidden': 'true' }, '✦'), h('div', {}, h('strong', { id: 'dc-ai-title' }, 'DevX AI'), h('small', {}, 'Answers from your live fleet'))));
   const voiceReplyBtn = h('button', { class: 'dc-ai-iconbtn', type: 'button', 'aria-label': 'Enable voice replies', title: 'Read replies aloud' }, '◖))');
   const close = h('button', { class: 'dc-ai-iconbtn', type: 'button', 'aria-label': 'Close assistant', title: 'Close' }, icon('x', 18));
   head.append(h('div', { class: 'dc-ai-head-actions' }, voiceReplyBtn, close));
@@ -23,7 +23,7 @@ export function mountAssistant() {
   const dictate = h('button', { class: 'dc-ai-tool', type: 'button', 'aria-label': 'Add a voice note', title: 'Speak your message' }, icon('mic', 19));
   const send = h('button', { class: 'dc-ai-send', type: 'submit', 'aria-label': 'Search with DevX AI', title: 'Search with DevX AI' }, icon('search', 19));
   const form = h('form', { class: 'dc-ai-compose' }, input, h('div', { class: 'dc-ai-compose-actions' }, dictate, send));
-  const top = h('div', { class: 'dc-ai-top' }, form, h('div', { class: 'dc-ai-foot' }, h('span', {}, 'Databricks primary · local Qwen failover'), h('span', { class: 'dc-ai-hint' }, 'Search or dictate')));
+  const top = h('div', { class: 'dc-ai-top' }, form, h('div', { class: 'dc-ai-foot' }, h('span', {}, 'Uses the AI model from Connections'), h('span', { class: 'dc-ai-hint' }, 'Search or dictate')));
   panel.append(head, top, messages); overlay.append(panel); document.body.append(overlay, fab);
 
   try {

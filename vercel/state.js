@@ -49,6 +49,8 @@ export function makeState({ dir, store }) {
       const remote = unpack(r.body);
       return () => { toDisk(remote.files); base = hashes(remote.files); etag = r.etag; version = remote.v; };
     },
+    /** Starting the app rewrites some files (it tidies up old runs). That is not a change a person made, so it must not win over another copy's data. */
+    settle() { const now = hashes(collect()); for (const k of Object.keys(base)) if (now[k]) base[k] = now[k]; },
     /** Save if something changed. Returns true when changes made by another copy were merged in, so the app must be reloaded. */
     async save() {
       let merged = false;

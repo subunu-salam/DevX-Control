@@ -30,6 +30,10 @@ Vercel has no Docker, so the panel always runs there with the sample apps in `ap
 2. Set `INIT_USERS`, `INIT_PASSWORD`, `SESSION_SECRET` and `VAULT_KEY`.
 3. Connect a **private** Blob store to the project. It keeps settings, users, saved logins, themes, drafts and job logs. Without it, changes are lost whenever Vercel restarts the app.
 
+4. Optional: `LIVE_APPS`, a JSON list like `[{"name":"My shop","url":"https://my-shop.vercel.app","repo":"owner/repo"}]`. These real apps are watched for uptime, speed, certificates and commits. After the first start, edit the list in the panel (Onboard repo, Watch a live app).
+
+What works there without a server: public repos (Studio, repo scans, Autopilot's secret and dependency checks), watched apps, Ledger with sample data, and the assistant in basic mode. Connect a GitHub App for private repos and pull requests, and an AI model for full answers and fixes (or add a card in Vercel to use its free AI Gateway credit).
+
 `/healthz` shows `"storage":"ok"` when saving works. Changing `INIT_PASSWORD` and redeploying resets the first admin's password. Keep `VAULT_KEY` the same, or saved logins and connections can no longer be read.
 Anything that runs `git` or `docker` (onboarding a repo, Autopilot fixes, real deploys) needs a server.
 

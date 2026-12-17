@@ -20,6 +20,9 @@ import { makeSettings } from './lib/settings.js';
 import { makeGit, worktreeChanges } from './lib/gitx.js';
 import { makeIntegrations } from './lib/integrations.js';
 import { makeGithub } from './lib/github.js';
+import { makePublicGit } from './lib/gitpublic.js';
+import { cleanHosted, hostedAllows, hostedReason } from './lib/hosted.js';
+import { basicAnswer } from './lib/assistant-basic.js';
 import { makeLlm } from './lib/llm.js';
 import { makeAutopilot } from './lib/autopilot.js';
 import { makeStudio } from './lib/studio.js';
@@ -75,13 +78,14 @@ async function notify(text) {
 }
 
 const monitor = new Monitor({ registry, docker, dataDir: DATA_DIR, notify });
+const publicGit = makePublicGit({ dir: path.join(APPS_DIR, '.public'), base: env.GIT_REMOTE_BASE || 'https://github.com' });
 const ops = makeOps({ registry, docker, monitor, backupDir: BACKUP_DIR, githubToken: env.GITHUB_TOKEN, tokenFor: (repo) => (github.configured() ? github.cloneToken(repo) : null), prepare: async (a, l) => { await onboard.prepareRedeploy(a, l); await mongoLink.ensureConfig(a, l); }, afterDeploy: (a, l) => mongoLink.afterDeploy(a, l), keep: +env.BACKUP_KEEP || 14 });
 const settings = makeSettings(DATA_DIR);
 const vault = makeVault({ dataDir: DATA_DIR, key: env.VAULT_KEY || secret });
 if (!env.VAULT_KEY && !DEMO) console.warn('VAULT_KEY not set - using SESSION_SECRET to encrypt saved credentials. Keep it stable.');
 const dbx = makeDbx({ ops, dataDir: DATA_DIR, audit: (a, msg) => monitor.event('data', a.id, `${msg} (${a.name})`, 'warn') });
 const gitx = makeGit({
-  registry, githubToken: env.GITHUB_TOKEN, tokenFor: (repo) => (github.configured() ? github.cloneToken(repo) : null), settings,
+  publicGit, registry, githubToken: env.GITHUB_TOKEN, tokenFor: (repo) => (github.configured() ? github.cloneToken(repo) : null), settings,
   audit: (id, msg, level = 'info') => monitor.event('deploy', id, msg, level),
   onAutoPull: async (a) => {
     if (runningJob('redeploy', a.id)) return;
@@ -95,7 +99,7 @@ const gitx = makeGit({
   },
 });
 const integrations = makeIntegrations({ dataDir: DATA_DIR, key: env.VAULT_KEY || secret });
-const github = makeGithub({ integrations });
+const github = makeGithub({ integrations, publicOwner: env.GITHUB_PUBLIC || '', publicGit, knownRepos: () => registry.apps.map((a) => a.repo).filter(Boolean) });
 const mongoLink = makeMongoLink({ settings, integrations, gitx, ops, audit: (id, msg, level = 'info') => monitor.event('deploy', id, msg, level) });
 const mongoPr = makeMongoPr({ settings, github, gitx, audit: (id, msg, level = 'info') => monitor.event('deploy', id, msg, level) });
 const llm = makeLlm({ integrations });
@@ -120,7 +124,7 @@ if (!DEMO && seedPassword && seedPassword.length < MIN_PASSWORD) console.warn(`I
 const auth = makeAuth({ secret });
 const orbit = makeOrbit({ registry, settings, monitor, dbx, autopilot, llm, releases, ops, audit: (type, id, msg, level) => monitor.event(type, id, msg, level), dataDir: DATA_DIR, demo: DEMO });
 const rooms = makeRooms({ dataDir: DATA_DIR });
-const ledger = makeLedger({ engineUrl: env.LEDGER_URL || 'http://127.0.0.1:4180', healthUrl: env.NEXUS_HEALTH_URL || 'https://nexus.devxpert.online/api/health' });
+const ledger = makeLedger({ engineUrl: env.LEDGER_URL || 'http://127.0.0.1:4180', healthUrl: env.NEXUS_HEALTH_URL || 'https://nexus.devxpert.online/api/health' , sample: DEMO && !env.LEDGER_URL });
 
 /* ---------------------------- app ---------------------------- */
 const app = express();
@@ -234,7 +238,7 @@ api.use(auth.middleware);
 /* ---- who may touch what ----
    admin: everything. member: only the projects they were given; read-only unless "operate"; never the server, connections,
    vault, onboarding, database contents or user management. Enforced here, so the UI hiding things is only a courtesy. */
-const MEMBER_BLOCKED = [/^\/(connections|setup|github|dns|host|onboard|users|credentials|creator|mongo)(\/|$)/, /^\/autopilot\/(config|floors)/, /^\/updates\/check$/, /^\/apps\/[^/]+\/(db|credentials|secrets|route|mongo|repo\.zip)(\/|$)/, /^\/reviews\/[^/]+\/(approve|reject|changes)$/];
+const MEMBER_BLOCKED = [/^\/(hosted|connections|setup|github|dns|host|onboard|users|credentials|creator|mongo)(\/|$)/, /^\/autopilot\/(config|floors)/, /^\/updates\/check$/, /^\/apps\/[^/]+\/(db|credentials|secrets|route|mongo|repo\.zip)(\/|$)/, /^\/reviews\/[^/]+\/(approve|reject|changes)$/];
 const MEMBER_ACTIONS = [/^\/apps\/[^/]+\/(start|stop|restart|redeploy|rollback|backup|git\/check|settings)$/, /^\/containers\/[^/]+\/(start|stop|restart)$/, /^\/autopilot\/(scan|advise|tasks)$/, /^\/autopilot\/findings\/[^/]+\/fix$/];
 // POSTs that only compute something (no change to any app or setting), so read-only members may use them too
 const READ_POSTS = [/^\/ledger\/run$/, /^\/design\/component$/, /^\/apps\/[^/]+\/(view-token|design\/code)$/];
@@ -265,6 +269,12 @@ api.use((req, res, next) => {
   if (req.query?.app && !seen(req, req.query.app)) return hidden();
   next();
 });
+// Watched apps: refuse what cannot be real for them, instead of answering with sample data.
+api.use((req, res, next) => {
+  const m = /^\/(?:orbit\/)?apps\/([^/]+)/.exec(req.path); const a = m && registry.byId.get(decodeURIComponent(m[1]));
+  if (!a?.hosted || (req.path.startsWith('/apps/') && hostedAllows(req.path))) return next();
+  return problem(res, 409, 'hosted-elsewhere', 'Runs somewhere else', hostedReason(a));
+});
 
 /* ---- account ---- */
 const me = (req) => req.session.u;
@@ -281,9 +291,15 @@ api.post('/assistant/chat', wrap(async (req, res) => {
   const targetApp = candidate && seen(req, candidate.id) ? candidate : null;
   const request = messages.at(-1).content;
   const asksEdit = /\b(add|create|change|update|fix|edit|implement|build|redesign|remove|improve|design|make|rewrite|refactor)\b/i.test(request);
-  const canApproveEdit = asksEdit && req.user.role === 'admin' && !!targetApp && targetApp.id !== 'devx-control' && (!targetApp.repo || github.configured());
+  const canApproveEdit = asksEdit && req.user.role === 'admin' && !!targetApp && targetApp.id !== 'devx-control' && (!targetApp.repo || github.canWrite());
   const context = { role: 'system', content: `Live DevX Control context snapshot (read-only, may be stale by the time you answer):\nSigned-in user: ${req.user.name} (${req.user.role}). Current screen: ${page}. Selected app: ${targetApp ? JSON.stringify({ id: targetApp.id, name: targetApp.name, stack: targetApp.stack, repo: targetApp.repo, url: targetApp.urls[0]?.url, database: targetApp.db?.type || 'none' }) : 'none'}.\nVisible apps and health: ${JSON.stringify(apps)}\nRecent visible activity: ${JSON.stringify(events)}\nYou are the implementation assistant for the selected application. For read-only questions, answer directly. For a requested app change, never say that you cannot make edits: explain a concrete scope, affected app, backup, validation, deployment and rollback in your reply, then ask for one explicit approval. The UI will show an “Approve & implement” control only when an admin is on an eligible app. No changes happen until that control is pressed. After approval, GitHub-linked apps use Autopilot; local apps without a GitHub repo use an isolated source copy and deploy only after the build and health check pass. Both flows back up source and local databases first, preserve the existing Caddy route, and treat this as the only approval. If checks fail, the candidate is not left live. For an app outside the admin's scope or a request to edit DevX Control itself, state that limitation and do not promise an approval control. Never claim changes before they are complete; never edit DevX Control through this assistant.` };
-  const answer = await llm.chat([context, ...messages], { maxTokens: 1600, temperature: 0.25, timeout: 120000 });
+  let answer;
+  try { answer = await llm.chat([context, ...messages], { maxTokens: 1600, temperature: 0.25, timeout: 120000 }); }
+  catch (e) {
+    const reason = llm.gateway()?.problem || (e.code === 'no-llm' ? 'Connect an AI model in Connections for full answers.' : `The AI model did not answer: ${e.message}`);
+    const view = registry.apps.filter((a) => seen(req, a.id)).map((a) => ({ name: a.name, status: monitor.status[a.id] || 'unknown', ms: monitor.hist[a.id]?.at(-1)?.ms || null, urls: a.urls.map((u) => u.url) }));
+    return res.json({ answer: basicAnswer({ question: request, apps: view, events, reason }), action: null, model: 'Basic mode, no AI', at: new Date().toISOString() });
+  }
   let action = null;
   if (canApproveEdit) {
     for (const [key, value] of assistantApprovals) if (value.expires < Date.now()) assistantApprovals.delete(key);
@@ -291,7 +307,7 @@ api.post('/assistant/chat', wrap(async (req, res) => {
     assistantApprovals.set(token, { user: req.user.name, app: targetApp.id, request: request.slice(0, 2400), plan: answer.slice(0, 5000), expires: Date.now() + 15 * 60e3 });
     action = { token, app: { id: targetApp.id, name: targetApp.name } };
   }
-  res.json({ answer, action, model: 'Databricks primary with local Qwen fallback', at: new Date().toISOString() });
+  res.json({ answer, action, model: llm.name?.() || 'AI model', at: new Date().toISOString() });
 }));
 api.post('/assistant/execute', wrap(async (req, res) => {
   if (req.user.role !== 'admin') return problem(res, 403, 'admin-required', 'Admin access required', 'Only an admin can approve app code changes.');
@@ -301,7 +317,7 @@ api.post('/assistant/execute', wrap(async (req, res) => {
   assistantApprovals.delete(token);
   const a = registry.byId.get(approval.app);
   if (!a || a.id === 'devx-control' || !seen(req, a.id)) return problem(res, 403, 'app-not-eligible', 'App cannot be changed here', 'Choose an authorized application.');
-  if (a.repo && !github.configured()) return conflict(res, 'Connect GitHub before approving code changes.');
+  if (a.repo && !github.canWrite()) return conflict(res, 'Connect the GitHub App before approving code changes.');
   await ops.deployments(a.id);
   if (['postgres', 'sqlite'].includes(a.db?.type)) {
     const code = await ops.backup(a, () => {});
@@ -364,8 +380,9 @@ const certDays = (c) => (c?.validTo ? Math.floor((c.validTo - Date.now()) / 8640
 api.get('/fleet', async (req, res) => {
   const apps = registry.apps.filter((a) => seen(req, a.id)).map((a) => ({ ...monitor.appView(a), behind: gitx.status(a)?.behind || 0, autoPull: settings.autoPull(a.id), hasDb: ['postgres', 'sqlite'].includes(a.db?.type) }));
   const count = (s) => apps.filter((a) => a.status === s).length;
-  const ms = apps.map((a) => a.ms).filter((v) => v != null);
-  const days = apps.flatMap((a) => a.checks.map((c) => certDays(c.cert))).filter((d) => d != null);
+  const real = apps.filter((a) => a.hosted); const basis = real.length ? real : apps; // never average real apps with simulated ones
+  const ms = basis.map((a) => a.ms).filter((v) => v != null);
+  const days = basis.flatMap((a) => a.checks.map((c) => certDays(c.cert))).filter((d) => d != null);
   const host = req.allow ? null : await ops.hostInfo().catch(() => null);
   res.json({
     now: Date.now(), lastTick: monitor.lastTick, dockerError: monitor.error, demo: DEMO,
@@ -387,7 +404,8 @@ async function gitInfo(a) {
   const hit = gitCache.get(a.id);
   if (hit && Date.now() - hit.t < 60000) return hit.v;
   let v = null;
-  if (DEMO) v = { branch: 'main', commit: 'a1b2c3d', subject: 'Fix gold ingest rounding', when: new Date(Date.now() - 36 * 3600e3).toISOString(), dirty: false };
+  if (a.hosted) { const s = gitx.status(a) || await gitx.check(a); v = s?.local ? { branch: s.branch, commit: s.local.hash, subject: s.local.subject, when: s.local.when, dirty: false } : null; }
+  else if (DEMO) v = { branch: 'main', commit: 'a1b2c3d', subject: 'Fix gold ingest rounding', when: new Date(Date.now() - 36 * 3600e3).toISOString(), dirty: false };
   else if (fs.existsSync(path.join(a.path, '.git'))) {
     const safe = ['-c', `safe.directory=${a.path}`];
     const [l, b, s] = await Promise.all([
@@ -403,7 +421,7 @@ async function gitInfo(a) {
 
 api.get('/apps/:id', async (req, res) => {
   const a = getApp(req, res); if (!a) return;
-  const envList = DEMO
+  const envList = DEMO && !a.hosted
     ? (a.envFile ? [{ key: 'PORT', value: '3000', sensitive: false }, { key: 'JWT_SECRET', value: 'demo-secret-value', sensitive: true }, { key: 'DATABASE_URL', value: 'postgres://u:p@db:5432/x', sensitive: true }] : [])
     : readEnv(a.envPath);
   res.json({
@@ -417,6 +435,7 @@ api.get('/apps/:id', async (req, res) => {
 
 api.get('/apps/:id/deployments', wrap(async (req, res) => {
   const a = getApp(req, res); if (!a) return;
+  if (a.hosted) return res.json({ data: [] });
   res.json({ data: await ops.deployments(a.id) });
 }));
 
@@ -1025,7 +1044,7 @@ api.post('/setup/dismiss', (req, res) => {
 
 api.get('/connections', wrap(async (req, res) => {
   const [gh, host] = await Promise.all([github.status(), ops.hostInfo().catch(() => null)]);
-  res.json({ ...integrations.pub(), githubStatus: gh, ollama: { installed: !!monitor.containers.ollama, state: monitor.containers.ollama?.state || null }, memTotal: host?.memTotal || null, presets: [
+  res.json({ ...integrations.pub(), githubStatus: gh, aiGateway: llm.gateway(), noDocker: env.NO_DOCKER === '1', ollama: { installed: !!monitor.containers.ollama, state: monitor.containers.ollama?.state || null }, memTotal: host?.memTotal || null, presets: [
     { id: 'ollama', name: 'Ollama on this server', baseUrl: 'http://ollama:11434/v1', model: 'qwen2.5-coder:7b', key: false, note: 'Free and private. Needs about 6 GB of free RAM for the 7B model.' },
     { id: 'groq', name: 'Groq (free tier)', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', key: true, note: 'Free key from console.groq.com. Fast and strong.' },
     { id: 'xai', name: 'Grok (xAI)', baseUrl: 'https://api.x.ai/v1', model: 'grok-3-mini', key: true, note: 'Key from console.x.ai. Press Test, then pick any model your account lists.' },
@@ -1290,8 +1309,21 @@ api.post('/apps/:id/route', wrap(async (req, res) => {
   try { res.json(await route.apply(a, { domain: req.body?.domain, port: req.body?.port, replace: !!req.body?.replace })); }
   catch (e) { problem(res, e.status || 500, e.code || 'route-failed', 'Route not changed', e.message, { code: e.code }); }
 }));
+/* ---- apps that run elsewhere and are only watched ---- */
+api.post('/hosted', (req, res) => {
+  let a; try { a = cleanHosted(req.body, (id) => registry.byId.has(id)); } catch (e) { return badRequest(res, e.message); }
+  if (registry.apps.filter((x) => x.hosted).length >= 40) return conflict(res, 'That is plenty of watched apps. Remove one first.');
+  const r = registry.add(a); audit('settings', r.id, `Now watching ${r.name}`, 'ok');
+  monitor.tick().catch(() => {}); monitor.checkCerts().catch(() => {}); gitx.check(r).catch(() => {});
+  res.status(201).json({ id: r.id, name: r.name });
+});
 api.delete('/apps/:id', wrap(async (req, res) => {
   const a = getApp(req, res); if (!a) return;
+  if (a.hosted) {
+    if (req.body?.confirm !== a.id) return badRequest(res, 'Type the app id to confirm.');
+    const job = createJob('delete', a.id, async (log) => { registry.remove(a.id); log(`Stopped watching ${a.name}. The app itself was not touched.`); return 0; });
+    audit('settings', null, `Stopped watching ${a.name}`, 'warn'); return res.status(202).json({ job: job.id });
+  }
   if (!a.onboarded) return conflict(res, 'Only apps added through Onboard can be deleted here.');
   if (req.body?.confirm !== a.id) return badRequest(res, 'Type the app id to confirm.');
   if (runningJob('delete', a.id)) return conflict(res, 'Already deleting.');
@@ -1330,6 +1362,7 @@ api.get('/reviews', (req, res) => res.json({ data: autopilot.reviewsList().filte
 api.get('/reviews/:id', wrap(async (req, res) => res.json(autopilot.reviewGet(req.params.id))));
 api.post('/reviews/:id/approve', wrap(async (req, res) => {
   const before = autopilot.reviewGet(req.params.id);
+  if (registry.byId.get(before.app)?.repo && !github.canWrite()) return conflict(res, 'Publishing this change needs the GitHub App. Add it in Connections, then approve again.');
   const r = autopilot.approve(req.params.id);
   try { orbit.brainRemember(before); } catch { /* brain is best-effort and never blocks an approval */ }
   audit('autopilot', null, `${req.params.id} approved by ${me(req)}`, 'info');
@@ -1348,7 +1381,9 @@ api.get('/studio/:id/transforms', wrap(async (req, res) => res.json({ data: awai
 
 /* ---- onboard ---- */
 api.post('/onboard/scan', wrap(async (req, res) => res.json(await onboard.scan(String(req.body?.repo || '').trim()))));
+const NEEDS_SERVER = 'Deploying starts containers, which needs a server with Docker. If this app is already online, use "Watch a live app" on the first step instead.';
 api.post('/onboard/deploy', wrap(async (req, res) => {
+  if (env.NO_DOCKER === '1') return conflict(res, NEEDS_SERVER);
   const b = req.body || {}; if (!b.id) return badRequest(res, 'Give the project an id.');
   if (runningJob('onboard', b.id)) return conflict(res, 'Already deploying.');
   const job = createJob('onboard', b.id, async (log) => { try { return await onboard.deploy(b, log); } catch (e) { log(`error: ${e.message}`); return 1; } });
@@ -1368,6 +1403,7 @@ api.post('/creator/generate', wrap(async (req, res) => {
 api.get('/creator/drafts/:id', wrap(async (req, res) => { if (!DRAFT_ID.test(req.params.id)) return notFound(res, 'Draft'); const d = await creator.draft(req.params.id); if (!d) return notFound(res, 'Draft'); res.json(d); }));
 api.delete('/creator/drafts/:id', wrap(async (req, res) => { if (!DRAFT_ID.test(req.params.id)) return notFound(res, 'Draft'); await creator.discard(req.params.id); res.status(204).end(); }));
 api.post('/creator/drafts/:id/deploy', wrap(async (req, res) => {
+  if (env.NO_DOCKER === '1') return conflict(res, 'Deploying starts containers, which needs a server with Docker. The draft stays saved here.');
   const id = req.params.id; if (!DRAFT_ID.test(id)) return notFound(res, 'Draft'); const m = await creator.draft(id); if (!m) return notFound(res, 'Draft');
   if (registry.byId.has(id)) return conflict(res, `An app called ${id} already exists.`);
   if (runningJob('onboard', id)) return conflict(res, 'Already deploying.');
@@ -1386,7 +1422,7 @@ api.post('/ledger/run', async (req, res) => { try { res.json(await ledger.run(re
 const orbitErr = (res, e) => problem(res, e.status || 500, 'orbit', 'Orbit request failed', e.message || 'The request failed.');
 const orbitApp = (req, res) => { const a = getApp(req, res); return a || null; };
 api.get('/orbit/flags', (req, res) => {
-  const apps = registry.apps.filter((a) => seen(req, a.id)).map((a) => ({ id: a.id, name: a.name, flags: settings.orbit(a.id) }));
+  const apps = registry.apps.filter((a) => seen(req, a.id) && !a.hosted).map((a) => ({ id: a.id, name: a.name, flags: settings.orbit(a.id) }));
   res.json({ features: ORBIT_FEATURES, apps });
 });
 api.put('/orbit/apps/:id/flags', (req, res) => {
@@ -1606,7 +1642,7 @@ setTimeout(() => { onboard.heal((m) => console.log(m)).then((f) => f.length && c
 /** An app with a domain but no Caddy route gives visitors ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR. Add the missing route (and DNS record) on its own. */
 async function healRoutes() {
   if (!env.CADDYFILE || !fs.existsSync(env.CADDYFILE)) return;
-  for (const a of registry.apps.filter((x) => x.onboarded && x.urls?.[0]?.host)) {
+  for (const a of registry.apps.filter((x) => x.onboarded && !x.hosted && x.urls?.[0]?.host)) {
     try {
       const q = await route.quick(a); if (!q) continue;
       if (q.hasBlock && !q.stale) continue;
@@ -1632,4 +1668,5 @@ if (!env.VERCEL) {
   process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
 }
 
-export { app, monitor, auth, users, stop };
+const working = () => autopilot.busy();
+export { app, monitor, auth, users, stop, working, github, llm, publicGit, registry };

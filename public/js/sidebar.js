@@ -30,7 +30,7 @@ export function makeSidebar(deps) {
     const apps = (f?.apps || []).map((a) => ({
       id: `app:${a.id}`, label: a.name, status: a.status, path: `/app/${a.id}`,
       match: (p) => p === `/app/${a.id}`,
-      children: APP_TABS.filter(([, , flag]) => (flag !== 'admin' || me.admin) && (flag !== 'db' || a.hasDb)).map(([k, label]) => ({ label, path: `/app/${a.id}/${k}`, match: (p) => p === `/app/${a.id}/${k}` || (k === 'overview' && p === `/app/${a.id}`) })),
+      children: APP_TABS.filter(([k]) => !a.hosted || k === 'overview' || k === 'secrets').filter(([, , flag]) => (flag !== 'admin' || me.admin) && (flag !== 'db' || a.hasDb)).map(([k, label]) => ({ label, path: `/app/${a.id}/${k}`, match: (p) => p === `/app/${a.id}/${k}` || (k === 'overview' && p === `/app/${a.id}`) })),
     }));
     return [
       { id: 'workspace', title: 'Workspace', items: [

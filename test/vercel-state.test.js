@@ -36,3 +36,11 @@ test('two copies changing different files keep both changes, and deletions stick
   (await a.s.fetch())();
   assert.equal(a.get('themes.json'), 'mine'); assert.equal(a.get('vault.json'), 'yours'); assert.equal(fs.existsSync(path.join(a.dir, 'old.json')), false);
 });
+test('tidying up at start does not overwrite what another copy finished', async () => {
+  const store = memory(); const a = copy(store); const b = copy(store);
+  a.put('autopilot.json', 'running'); await a.s.save(); (await b.s.fetch())();
+  b.put('autopilot.json', 'interrupted'); b.s.settle();
+  a.put('autopilot.json', 'finished'); await a.s.save();
+  b.put('users.json', 'new'); await b.s.save(); (await a.s.fetch())();
+  assert.equal(a.get('autopilot.json'), 'finished'); assert.equal(a.get('users.json'), 'new');
+});

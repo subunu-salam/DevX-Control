@@ -5,7 +5,7 @@ import { sparkline, radar } from '../charts.js';
 import { fx } from '../fx.js';
 import { mountScene } from '../scene.js';
 
-const GROUP_ORDER = ['AI', 'Platforms', 'Sites'];
+const GROUP_ORDER = ['Live projects', 'AI', 'Platforms', 'Sites'];
 
 export function lifecycleButtons(app, refresh, { sm = true, labels = false } = {}) {
   const run = (action) => async () => {
@@ -55,11 +55,12 @@ function vessel(app, ctx) {
     refs.cpuBar.style.width = `${Math.min(100, a.cpu)}%`;
     refs.memTxt.textContent = fmt.bytes(a.mem);
     refs.memBar.style.width = `${Math.min(100, (a.mem / (ctx.fleet.host?.memTotal || 16 * 2 ** 30)) * 100 * 4)}%`;
+    mid.lastChild.hidden = !!a.hosted;
     clear(refs.spark).append(sparkline(a.spark.ms));
     clear(refs.ms).append(a.ms != null ? `${a.ms} ms` : '-', h('small', {}, a.ms != null ? 'avg response' : 'no response'));
     clear(refs.up).append(h('b', {}, a.uptime24h != null ? `${a.uptime24h}%` : '-'), `24h uptime`);
     const s = a.status + a.stopped;
-    if (s !== sig) { sig = s; clear(refs.acts).append(...lifecycleButtons(a, ctx.refresh)); }
+    if (s !== sig) { sig = s; clear(refs.acts).append(...(a.hosted ? [h('span', { class: 'chip' }, 'live')] : lifecycleButtons(a, ctx.refresh))); }
   }
   return { el, update };
 }
@@ -99,7 +100,7 @@ export function fleetPage(ctx) {
   function update(f) {
     const s = f.summary;
     clear(banner);
-    if (f.demo) { banner.append(h('div', { class: 'banner demo' }, icon('alert'), h('span', {}, 'Demo mode: this is simulated data. Run DevX Control on your server to see the real fleet.'))); const dk = schemePicker({ dock: true }); if (dk && !document.querySelector('.schemes.dock')) document.body.append(dk); }
+    if (f.demo) { banner.append(h('div', { class: 'banner demo' }, icon('alert'), h('span', {}, f.apps.some((a) => a.hosted) ? 'Live projects are real: uptime, speed, certificates and commits. Apps marked (sample), and CPU, memory and containers, are simulated until DevX Control runs on a server.' : 'Demo mode: this is simulated data. Run DevX Control on your server to see the real fleet.'))); const dk = schemePicker({ dock: true }); if (dk && !document.querySelector('.schemes.dock')) document.body.append(dk); }
     if (f.dockerError) banner.append(h('div', { class: 'banner' }, icon('alert'), h('span', {}, `Cannot reach Docker: ${f.dockerError}. Check that the socket is mounted.`)));
 
     const attention = s.down + s.degraded;

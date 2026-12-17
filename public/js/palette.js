@@ -31,7 +31,7 @@ export function openPalette({ admin = true, fleet, go, refresh, toggleTheme, sig
   if (!admin) { for (let i = items.length - 1; i >= 0; i--) if (items[i].admin) items.splice(i, 1); }
   for (const a of fleet.apps) {
     items.push({ label: `Open ${a.name}`, hint: STATUS_LABEL[a.status], ic: 'fleet', run: () => go(`/app/${a.id}`), kw: a.id });
-    items.push({ label: `Logs: ${a.name}`, hint: 'tab', ic: 'terminal', run: () => go(`/app/${a.id}/logs`), kw: a.id });
+    if (!a.hosted) items.push({ label: `Logs: ${a.name}`, hint: 'tab', ic: 'terminal', run: () => go(`/app/${a.id}/logs`), kw: a.id });
     a.urls.slice(0, 1).forEach((u) => items.push({ label: `Visit ${a.name} site`, hint: u.url.replace('https://', ''), ic: 'external', run: () => window.open(u.url, '_blank', 'noopener,noreferrer'), kw: a.id }));
     items.push({ label: `Restart ${a.name}`, hint: 'action', ic: 'restart', kw: a.id, run: async () => { try { await api(`/apps/${a.id}/restart`, { method: 'POST' }); toast(`${a.name}: restart sent`, 'ok'); } catch (e) { toast(e.message, 'bad'); } refresh(); } });
     if (admin && a.hasDb) items.push({ label: `Database: ${a.name}`, hint: 'tables', ic: 'table', kw: `${a.id} db sql`, run: () => go(`/app/${a.id}/database`) });

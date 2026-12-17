@@ -48,7 +48,8 @@ export function appPage(ctx) {
   let app = ctx.fleet.apps.find((a) => a.id === id);
   let detail = null;
   const cleanup = [];
-  const TABS = ALL_TABS.filter(([k]) => (k !== 'database' || app.hasDb) && (ctx.me?.admin !== false || !['database', 'secrets', 'domain'].includes(k)));
+  const HOSTED_TABS = ['overview', 'source', 'secrets', 'activity'];
+  const TABS = ALL_TABS.filter(([k]) => (!app.hosted || HOSTED_TABS.includes(k)) && (k !== 'database' || app.hasDb) && (ctx.me?.admin !== false || !['database', 'secrets', 'domain'].includes(k)));
   ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: app.name }]);
 
   /* ---------- header ---------- */
@@ -94,10 +95,14 @@ export function appPage(ctx) {
       headSig = sig;
       clear(ctas).append(
         h('a', { class: 'btn primary', href: app.urls[0].url, target: '_blank', rel: 'noopener noreferrer' }, icon('external', 16), h('span', { class: 'lab' }, `Open ${app.urls.length > 1 ? app.urls[0].label : 'site'}`)),
+        ...(app.hosted ? [ctx.me?.admin !== false && actionBtn({ ic: 'x', label: 'Stop watching', cls: 'danger', onClick: async () => {
+          if (!(await confirmDialog({ title: `Stop watching ${app.name}?`, body: 'It is removed from DevX Control. The app itself and its repo are not touched. You can add it again later.', confirm: 'Stop watching', danger: true }))) return;
+          try { await api(`/apps/${id}`, { method: 'DELETE', body: { confirm: id } }); toast(`${app.name} removed`, 'ok'); await refresh(); go('/'); } catch (e) { toast(e.message, 'bad'); }
+        } })].filter(Boolean) : [
         ...lifecycleButtons(app, async () => { await refresh(); await loadDetail(); }, { sm: false, labels: true }),
         rollbackBtn(),
         redeployBtn(),
-        h('a', { class: 'btn', href: `/api/v1/apps/${id}/repo.zip`, download: `${id}.zip`, title: 'Download the whole app as a zip (without node_modules and secret .env files)' }, icon('download', 16), h('span', { class: 'lab' }, 'Download repository')));
+        h('a', { class: 'btn', href: `/api/v1/apps/${id}/repo.zip`, download: `${id}.zip`, title: 'Download the whole app as a zip (without node_modules and secret .env files)' }, icon('download', 16), h('span', { class: 'lab' }, 'Download repository'))]));
     }
   }
 
@@ -123,7 +128,7 @@ export function appPage(ctx) {
     function paintCharts() {
       clear(chartsBox);
       const sets = [['Response time', latency, 'ms', (n) => `${Math.round(n)} ms`, 'var(--s1)', 'Response'], ['CPU', cpu, 'cpu', (n) => `${(+n).toFixed(1)}%`, 'var(--s2)', 'CPU'], ['Memory', mem, 'mem', fmt.bytes, 'var(--s3)', 'Memory']];
-      for (const [t, chart, key, f, , nm] of sets) chartsBox.append(h('div', {}, h('div', { class: 'row', style: { padding: '2px 14px 0' } }, h('b', { class: 'small' }, t)), showTable ? chartTable(histData, [{ key, name: nm }], f) : chart.el));
+      for (const [t, chart, key, f, , nm] of app.hosted ? sets.slice(0, 1) : sets) chartsBox.append(h('div', {}, h('div', { class: 'row', style: { padding: '2px 14px 0' } }, h('b', { class: 'small' }, t)), showTable ? chartTable(histData, [{ key, name: nm }], f) : chart.el));
       if (!showTable) { latency.set(histData); cpu.set(histData); mem.set(histData); }
     }
     async function loadHist() { try { histData = await api(`/apps/${id}/history?window=${win}`); paintCharts(); } catch { /* keep old */ } }
@@ -138,7 +143,7 @@ export function appPage(ctx) {
             h('td', {}, !c.probed ? h('span', { class: 'chip' }, 'not probed') : c.ok ? h('span', { class: 'chip ok' }, c.status) : h('span', { class: 'chip bad' }, c.status || c.err || 'no reply')),
             h('td', { class: 'r mono' }, c.ms ? `${c.ms} ms` : '-'),
             h('td', {}, days == null ? h('span', { class: 'muted' }, c.cert?.error ? 'error' : '-') : h('span', { class: `chip ${days < 14 ? 'bad' : days < 30 ? 'warn' : ''}` }, `${days}d`)),
-            h('td', {}, c.dns ? h('span', { class: `chip ${c.dns.match ? 'ok' : 'bad'}`, title: (c.dns.ips || []).join(', ') }, c.dns.match ? 'points here' : 'wrong IP') : '-'));
+            h('td', {}, c.dns ? h('span', { class: `chip ${c.dns.match ? 'ok' : 'bad'}`, title: (c.dns.ips || []).join(', ') }, c.dns.match ? (app.hosted ? 'resolves' : 'points here') : app.hosted ? 'not found' : 'wrong IP') : '-'));
         })))));
       clear(containers).append(h('div', { class: 'tbl' }, h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, 'Container'), h('th', {}, 'State'), h('th', { class: 'r' }, 'CPU'), h('th', { class: 'r' }, 'Memory'), h('th', { class: 'r' }, 'Net I/O'), h('th', { class: 'r' }, 'Restarts'), h('th', {}, ''))),
@@ -153,11 +158,16 @@ export function appPage(ctx) {
             h('a', { class: 'btn sm icon ghost', href: `#/app/${id}/logs`, title: `Logs for ${c.name}`, 'aria-label': `Logs for ${c.name}`, onclick: () => sessionStorage.setItem('dc-log-c', c.name) }, icon('terminal', 16)),
             actionBtn({ ic: 'restart', label: 'Restart', title: `Restart ${c.name}`, icon: true, sm: true, cls: 'ghost', onClick: async () => { try { await api(`/containers/${c.name}/restart`, { method: 'POST' }); toast(`${c.name} restarted`, 'ok'); } catch (e) { toast(e.message, 'bad'); } refresh(); } })))))))));
     }
+    const commits = () => {
+      const u = detail.update; const list = u?.recent || [];
+      if (!list.length) return emptyState('No commits to show', u?.error || 'Add a GitHub repo to this app to see its commits.');
+      return h('div', { class: 'tbl' }, h('table', {}, h('tbody', {}, list.map((c) => h('tr', {}, h('td', { class: 'mono small' }, c.hash), h('td', {}, c.subject, h('div', { class: 'muted small' }, `${c.author} · ${fmt.ago(Date.parse(c.when))}`)))))));
+    };
     paintLists(); loadHist();
     const iv = setInterval(loadHist, 15000); cleanup.push(() => clearInterval(iv));
     return {
       el: h('div', { class: 'cols' },
-        h('div', { class: 'stack' }, panel('Endpoints', endpoints), panel('Containers', containers)),
+        h('div', { class: 'stack' }, panel('Endpoints', endpoints), app.hosted ? panel('Latest commits', commits()) : panel('Containers', containers)),
         panel('Performance', chartsBox, h('div', { class: 'row' }, seg, tableBtn))),
       update: paintLists,
     };

@@ -35,7 +35,8 @@ export function connectionsPage(ctx) {
     }
     const appId = h('input', { class: 'field mono', inputmode: 'numeric', placeholder: '1234567', 'aria-label': 'App ID', value: c.github?.appId || '' });
     const key = h('textarea', { class: 'field mono', rows: 5, placeholder: '-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----', 'aria-label': 'Private key', style: { height: 'auto', padding: '10px 12px', width: '100%' } });
-    return h('section', { class: 'panel hud' }, head('GitHub App', tag(c.github ? 'warn' : 'idle', c.github ? 'saved, not working' : 'not connected')), h('div', { class: 'pad-form stack' },
+    return h('section', { class: 'panel hud' }, head('GitHub App', tag(c.github ? 'warn' : s.publicOwner ? 'ok' : 'idle', c.github ? 'saved, not working' : s.publicOwner ? 'public repos' : 'not connected')), h('div', { class: 'pad-form stack' },
+      !c.github && s.publicOwner && h('div', { class: 'banner ok', style: { margin: 0 } }, icon('check'), h('span', {}, `Reading public repos of ${s.publicOwner} already works. Connect the app for private repos and to let Autopilot open pull requests.`)),
       c.github && s.error && h('div', { class: 'banner bad', style: { margin: 0 } }, icon('alert'), h('span', {}, s.error)),
       h('ol', { class: 'steps' },
         h('li', {}, 'On GitHub open ', h('a', { href: 'https://github.com/settings/apps/new', target: '_blank', rel: 'noopener' }, 'Settings, Developer settings, New GitHub App'), '. Name it anything. Homepage URL: this site. Untick Webhook.'),
@@ -75,20 +76,21 @@ export function connectionsPage(ctx) {
     const dl = h('datalist', { id: 'models' });
     const result = h('div');
     const preset = (p) => { base.value = p.baseUrl; model.value = p.model; key.placeholder = p.key ? 'paste your free API key' : 'not needed'; toast(p.note, 'info'); };
-    const test = actionBtn({ ic: 'bolt', label: 'Test', disabled: !c.llm, onClick: async () => { clear(result); try { const r = await api('/connections/llm/test', { method: 'POST' }); result.append(h('div', { class: 'banner ok', style: { margin: 0 } }, icon('check'), h('span', {}, `${r.model} answered in ${(r.ms / 1000).toFixed(1)} s: "${r.reply}"`))); } catch (e) { result.append(h('div', { class: 'banner bad', style: { margin: 0 } }, icon('alert'), h('span', {}, e.message))); } } });
+    const test = actionBtn({ ic: 'bolt', label: 'Test', disabled: !c.llm && !c.aiGateway, onClick: async () => { clear(result); try { const r = await api('/connections/llm/test', { method: 'POST' }); result.append(h('div', { class: 'banner ok', style: { margin: 0 } }, icon('check'), h('span', {}, `${r.model} answered in ${(r.ms / 1000).toFixed(1)} s: "${r.reply}"`))); } catch (e) { result.append(h('div', { class: 'banner bad', style: { margin: 0 } }, icon('alert'), h('span', {}, e.message))); } } });
     if (c.llm) api('/connections/llm/models').then((m) => m.models.forEach((x) => dl.append(h('option', { value: x })))).catch(() => {});
     const model7 = h('select', { class: 'field', 'aria-label': 'Ollama model' }, [['qwen2.5-coder:7b', 'qwen2.5-coder 7B (about 4.7 GB download, 6 GB RAM)'], ['qwen2.5-coder:3b', 'qwen2.5-coder 3B (about 1.9 GB, 3 GB RAM)'], ['llama3.2:3b', 'llama 3.2 3B (about 2 GB, 3 GB RAM)']].map(([v, l]) => h('option', { value: v }, l)));
     const log = h('div', { class: 'term', hidden: true, role: 'log' });
     const install = actionBtn({ ic: 'download', label: c.ollama.installed ? 'Download model' : 'Install on this server', onClick: async () => {
       if (!(await confirmDialog({ title: 'Install Ollama here?', body: `This runs an Ollama container and downloads the model. It uses disk and memory on this server${c.memTotal ? ` (${GB(c.memTotal)} RAM total)` : ''}. Other apps could slow down while it runs.`, confirm: 'Install' }))) return;
       try { const r = await api('/connections/ollama/install', { method: 'POST', body: { model: model7.value } }); log.hidden = false; clear(log); es = stream(`/jobs/${r.job}/stream`, { line: (l) => { log.append(h('span', { class: 'ln' }, l)); log.scrollTop = log.scrollHeight; }, done: ({ code }) => { es?.close(); toast(code === 0 ? 'Local Qwen fallback is ready' : 'Install failed, read the log', code === 0 ? 'ok' : 'bad'); if (code === 0) load(); } }); } catch (e) { toast(e.message, 'bad'); } } });
-    return h('section', { class: 'panel hud' }, head('AI model', tag(c.llm ? 'ok' : 'idle', c.llm ? cur.model : 'not connected')), h('div', { class: 'pad-form stack' },
-      h('p', { class: 'muted' }, `Databricks is the primary model for all AI features. ${c.llmFallback ? `Local ${c.llmFallback.model} is the automatic fallback if Databricks is unavailable.` : 'No local backup model is configured.'}`),
-      h('div', { class: 'row wrap' }, c.presets.map((p) => h('button', { class: 'btn sm', onclick: () => preset(p), title: p.note }, p.name))),
+    return h('section', { class: 'panel hud' }, head('AI model', tag(c.llm || c.aiGateway?.active ? 'ok' : 'idle', c.llm ? cur.model : c.aiGateway?.active ? 'Vercel AI Gateway' : 'not connected')), h('div', { class: 'pad-form stack' },
+      h('p', { class: 'muted' }, c.llm ? `${cur.model} is used for all AI features.` : c.aiGateway?.active ? `Using Vercel AI Gateway (${c.aiGateway.model}). Save a model below to use that instead.` : 'Used by the assistant, Autopilot fixes and design tools. Groq and Gemini give free keys without a card.'),
+      !c.llm && c.aiGateway?.problem && h('div', { class: 'banner warn', style: { margin: 0 } }, icon('alert'), h('span', {}, c.aiGateway.problem)),
+      h('div', { class: 'row wrap' }, c.presets.filter((p) => p.id !== 'ollama' || !c.noDocker).map((p) => h('button', { class: 'btn sm', onclick: () => preset(p), title: p.note }, p.name))),
       h('label', { class: 'lbl' }, 'Endpoint', base), h('label', { class: 'lbl' }, 'Model', model, dl), h('label', { class: 'lbl' }, 'API key', key),
       h('div', { class: 'row wrap' }, actionBtn({ ic: 'check', label: 'Save', cls: 'primary', onClick: async () => { try { await api('/connections/llm', { method: 'PUT', body: { baseUrl: base.value, model: model.value, apiKey: key.value } }); toast('AI model saved', 'ok'); load(); } catch (e) { toast(e.message, 'bad'); } } }), test,
         c.llm && actionBtn({ ic: 'x', label: 'Remove', cls: 'danger', onClick: async () => { await api('/connections/llm', { method: 'DELETE' }); load(); } })), result,
-      h('hr'), h('b', {}, 'Run a free model on this server'), h('p', { class: 'muted small' }, `Private and free, but slower and weaker than a hosted 70B model. ${c.ollama.installed ? `Ollama is ${c.ollama.state}.` : ''}`), model7, h('div', { class: 'row' }, install), log));
+      ...(c.noDocker ? [] : [h('hr'), h('b', {}, 'Run a free model on this server'), h('p', { class: 'muted small' }, `Private and free, but slower and weaker than a hosted 70B model. ${c.ollama.installed ? `Ollama is ${c.ollama.state}.` : ''}`), model7, h('div', { class: 'row' }, install), log])));
   }
 
   load();

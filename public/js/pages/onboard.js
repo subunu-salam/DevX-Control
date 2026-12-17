@@ -19,6 +19,15 @@ export function onboardPage(ctx) {
     clear(stepper).append(...STEPS.map((s, i) => h('li', { dataset: { st: i < S.step ? 'done' : i === S.step ? 'now' : 'next' }, 'aria-current': i === S.step ? 'step' : null }, h('i', {}, i < S.step ? icon('check', 12) : String(i + 1)), h('span', {}, s))));
   }
 
+  /* An app that is already online somewhere (Vercel, Render ...): watch it, deploy nothing. */
+  function watchPanel() {
+    const f = (label, o) => { const i = h('input', { class: 'field', ...o }); return [h('label', { class: 'lbl' }, label, i), i]; };
+    const [l1, name] = f('Name', { maxlength: 60, placeholder: 'My shop' }); const [l2, url] = f('Web address', { type: 'url', placeholder: 'https://my-shop.vercel.app' }); const [l3, repo] = f('GitHub repo (optional)', { placeholder: 'owner/repo' });
+    return h('section', { class: 'panel hud' }, head('Watch a live app'), h('div', { class: 'ob-pad stack' },
+      h('p', { class: 'muted small' }, 'For apps that already run on Vercel, Render or anywhere else. You get real uptime, speed, certificate, commits and source. Nothing is deployed.'), l1, l2, l3,
+      h('div', { class: 'row' }, h('span', { class: 'grow' }), actionBtn({ ic: 'check', label: 'Start watching', cls: 'primary', onClick: async () => { try { const r = await api('/hosted', { method: 'POST', body: { name: name.value, url: url.value, repo: repo.value } }); toast(`Now watching ${r.name}`, 'ok'); await ctx.refresh?.(); location.hash = `#/app/${r.id}`; } catch (e) { toast(e.message, 'bad'); } } }))));
+  }
+
   /* 1 connect */
   function connect() {
     const list = h('div', { class: 'repo-list', role: 'listbox', 'aria-label': 'Repositories' }, h('div', { class: 'empty' }, h('span', { class: 'spin' })));
@@ -40,8 +49,8 @@ export function onboardPage(ctx) {
     return h('div', { class: 'cols eq' },
       h('section', { class: 'panel hud' }, head('Choose a repository', S.repos ? tag('ok', 'GitHub connected') : ''), h('div', { class: 'ob-pad' }, q, list)),
       h('section', { class: 'panel hud' }, head('Or paste a link'), h('div', { class: 'ob-pad stack' }, h('label', { class: 'lbl' }, 'Repository URL', url), h('label', { class: 'lbl' }, 'Branch to deploy', br),
-        h('div', { class: 'note' }, icon('key', 16), h('div', {}, h('b', {}, 'Access'), h('p', { class: 'muted small' }, 'Uses your GitHub App. It only sees repositories you installed it on, and the token expires after an hour.'))),
-        h('div', { class: 'row' }, h('span', { class: 'grow' }), next))));
+        h('div', { class: 'note' }, icon('key', 16), h('div', {}, h('b', {}, 'Access'), h('p', { class: 'muted small' }, 'Public repos are read directly. Private ones need your GitHub App, which only sees the repositories you installed it on.'))),
+        h('div', { class: 'row' }, h('span', { class: 'grow' }), next))), watchPanel());
   }
 
   /* 2 scan */

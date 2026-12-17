@@ -33,7 +33,7 @@ export function ledgerPage(ctx) {
       const s = await api('/ledger/status');
       clear(status).append(
         pill('Nexus', s.nexus, s.nexus.up ? `${s.nexus.ms} ms` : (s.nexus.status ? `HTTP ${s.nexus.status}` : s.nexus.detail || '')),
-        pill('Report engine', s.engine, s.engine.up ? `data ${s.engine.from} to ${s.engine.to}, ${s.engine.branches} branches` : s.engine.detail || ''));
+        pill('Report engine', s.engine, s.engine.up ? `${s.engine.sample ? 'sample ' : ''}data ${s.engine.from} to ${s.engine.to}, ${s.engine.branches} branches` : s.engine.detail || ''));
     } catch (e) { clear(status).append(h('p', { class: 'bad' }, e.message)); }
   }
 
