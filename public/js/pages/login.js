@@ -1,13 +1,8 @@
 import { h } from '../ui.js';
 import { api, setCsrf } from '../api.js';
 import { flagMark } from '../nav.js';
-
-/** Depth lines around a harbour, drawn once. Decoration only: it shows no data. */
-function chart() {
-  const line = (r) => { const p = []; for (let a = 0; a <= 360; a += 4) { const t = (a * Math.PI) / 180; const k = r * (1 + .09 * Math.sin(t * 3 + r / 130) + .05 * Math.sin(t * 5 + 1 + r / 90)); p.push(`${(420 + k * 1.15 * Math.cos(t)).toFixed(1)} ${(430 + k * Math.sin(t)).toFixed(1)}`); } return `M${p.join(' L')} Z`; };
-  const flag = (x, y) => h('g', { transform: `translate(${x} ${y})` }, h('path', { class: 'pole', d: 'M0 0V-34' }), h('path', { class: 'cloth', d: 'M0 -34h24l-7.500 7.500 7.500 7.500H0z' }));
-  return h('svg', { viewBox: '0 0 840 860', preserveAspectRatio: 'xMidYMid slice' }, [620, 500, 390, 285, 190].map((r, i) => h('path', { class: `depth d${5 - i}`, d: line(r) })), h('path', { class: 'land', d: line(104) }), flag(395, 440), flag(610, 330), flag(240, 560), flag(560, 620));
-}
+import { getStage } from '../stage.js';
+import { position } from '../lib/fleetscale.js';
 
 export function loginView({ onDone }) {
   const err = h('p', { class: 'err', role: 'alert', id: 'err' });
@@ -32,13 +27,14 @@ export function loginView({ onDone }) {
     h('label', { class: 'lbl', for: 'user' }, 'Username', user),
     h('label', { class: 'lbl', for: 'pw' }, 'Password', pw),
     codeRow, err, btn);
-  const el = h('div', { class: 'login' },
+  const stage = getStage(); stage.fill(null); stage.show('login');
+  stage.fleet([1300, 260, 150, 700, 420].map((ms, i) => ({ id: `guest-${i}`, quiet: true, status: 'healthy', ms })), position);
+  const el = h('div', { class: 'login' }, stage.el,
     h('div', { class: 'login-form' },
       h('div', { class: 'n-brand' }, flagMark(), h('span', {}, 'DevX Fleet')),
       h('h1', {}, 'Sign in'),
       h('p', { class: 'lede' }, 'See which projects are up, how fast they answer, and what changed.'),
-      form),
-    h('div', { class: 'login-chart', 'aria-hidden': 'true' }, chart()));
+      form));
   queueMicrotask(() => (user.value ? pw : user).focus());
   return el;
 }

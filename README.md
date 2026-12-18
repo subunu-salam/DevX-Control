@@ -6,6 +6,8 @@ DevX Fleet is its own setup, separate from DevX Control: own branch (`fleet`), o
 
 **Look.** `public/css/fleet.css` holds the colours, type and shapes. `public/js/nav.js` is the navigation and `public/js/pages/fleet.js` the home page.
 
+**The 3D harbour.** `public/js/world.js` draws it and `public/js/stage.js` decides when. Each project is a ship, and its distance from shore is its real answer time (`public/js/lib/fleetscale.js`, shared with the board). Every area of the app is a place the camera flies to. It stops drawing when it is off screen, lowers its resolution on slow devices, then falls back to a still picture. The round button pauses all motion.
+
 One dashboard for every DevX app: live status, start/stop/restart, logs, database browser and editor, GitHub updates with optional auto-pull, encrypted credential vault, backups, TLS/DNS checks and alerts.
 
 **Native iOS client (DevX Infrastructure OS):** see [`ios/`](ios/) — open `ios/DevXInfra.xcodeproj` on macOS with Xcode.

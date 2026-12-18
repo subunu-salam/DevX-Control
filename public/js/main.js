@@ -28,10 +28,12 @@ import { automationPage } from './pages/automation.js';
 import { ledgerPage } from './pages/ledger.js';
 import { databasesPage } from './pages/mongo.js';
 import { makeNav } from './nav.js';
+import { getStage } from './stage.js';
+import { inView, position } from './lib/fleetscale.js';
 import { mountAssistant } from './assistant.js';
 
 const root = document.getElementById('app');
-const state = { fleet: null, page: null, session: null, timer: null, ticker: null, failures: 0 };
+const state = { view: (() => { try { return localStorage.getItem('fleet-view') || 'live'; } catch { return 'live'; } })(), fleet: null, page: null, session: null, timer: null, ticker: null, failures: 0 };
 
 const NAV = [
   { path: '/', label: 'All projects', icon: 'fleet', pip: 'fleet', g: 'main', match: (p) => p === '/' || p.startsWith('/app/') },
@@ -77,7 +79,7 @@ async function refresh() {
   try {
     state.fleet = await api('/fleet');
     state.failures = 0;
-    state.page?.update?.(state.fleet);
+    state.page?.update?.(state.fleet); syncStage();
     paintChrome();
   } catch (e) {
     if (e.status === 401) return;
@@ -90,9 +92,17 @@ let shell = null;
 function buildShell() {
   const nav = makeNav({ NAV, ADMIN_ONLY, route, go, getFleet: () => state.fleet, getMe: () => me, getUser: () => state.session?.user, palette, theme, openAppearance, signOut });
   const crumbs = h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb', hidden: true });
-  const main = h('main', { id: 'main', tabindex: -1 });
-  const el = h('div', { class: 'shell' }, nav.el, h('div', { class: 'main-col' }, crumbs, main));
-  return { el, crumbs, main, nav, paintTheme: nav.paintTheme };
+  const main = h('main', { id: 'main', tabindex: -1 }); const stage = getStage(); stage.fill(null); stage.pick((id) => go(`/app/${id}`));
+  const el = h('div', { class: 'shell' }, nav.el, stage.el, h('div', { class: 'main-col' }, crumbs, main));
+  return { el, crumbs, main, nav, stage, paintTheme: nav.paintTheme };
+}
+
+const syncStage = () => { if (shell && state.fleet) shell.stage.fleet(inView(state.fleet, state.view), position); };
+/** Every area is a place in the harbour. A project's own pages follow its ship. */
+function sail(p) {
+  const id = /^\/app\/([a-z0-9-]+)/.exec(p)?.[1];
+  if (id) { const a = state.fleet.apps.find((x) => x.id === id); if (a && !inView(state.fleet, state.view).some((x) => x.id === id)) { state.view = a.hosted ? 'live' : 'sample'; syncStage(); } return shell.stage.show('ship', id); }
+  shell.stage.show(p === '/' ? 'home' : p === '/onboard' ? 'projects' : shell.nav.area(p) || 'projects');
 }
 
 function paintChrome() {
@@ -116,10 +126,10 @@ function crumbs(parts) {
 
 function renderPage() {
   if (!shell || !state.fleet) return;
-  state.page?.destroy?.();
+  state.page?.destroy?.(); shell.stage.fill(null);
   const p = route();
   if (!me.admin && ADMIN_ONLY.has(p)) return go('/');
-  const ctx = { fleet: state.fleet, go, refresh, crumbs, state, palette, me };
+  const ctx = { stage: shell.stage, syncStage, fleet: state.fleet, go, refresh, crumbs, state, palette, me };
   let page;
   const m = /^\/app\/([a-z0-9-]+)(?:\/([a-z]+))?$/.exec(p);
   if (m) {
@@ -148,9 +158,9 @@ function renderPage() {
   state.page = page;
   clear(shell.main).append(page.el);
   document.title = page.title && page.title !== 'Fleet' ? `${page.title} - DevX Fleet` : 'DevX Fleet';
-  paintChrome();
+  paintChrome(); sail(p);
   window.scrollTo(0, 0);
-  motion.page(shell.main); motion.decode(shell.main);
+  motion.page(shell.main);
 }
 
 function palette() {
@@ -196,7 +206,6 @@ async function boot() {
 setUnauthHandler(() => { if (shell) { toast('Your session expired. Sign in again.', 'bad'); showLogin(); } });
 window.addEventListener('hashchange', renderPage);
 window.addEventListener('dc:setup', () => me.admin && maybeSetup({ force: true, go }));
-window.addEventListener('dc:content', () => shell && (motion.page(shell.main), motion.decode(shell.main)));
 document.addEventListener('keydown', (e) => {
   if (!shell) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);

@@ -53,19 +53,23 @@ export function makeNav(deps) {
       h('button', { class: 'n-icon narrow-only', type: 'button', 'aria-label': 'Menu', 'aria-haspopup': 'dialog', onclick: openMenu }, icon('menu', 22))));
   const el = h('header', { class: 'n-bar' }, top, sub);
 
+  /** One marker per row that slides to the current item instead of jumping. */
+  const slider = (row) => { const m = h('i', { class: 'n-slide', 'aria-hidden': 'true' }); return () => { const on = row.querySelector('[aria-current]'); row.append(m); m.hidden = !on; if (on) { m.style.setProperty('--l', `${on.offsetLeft}px`); m.style.setProperty('--w', `${on.offsetWidth}px`); } }; };
+  const slideTabs = slider(tabs), slideSub = slider(sub); addEventListener('resize', () => { slideTabs(); slideSub(); }); document.fonts?.ready.then(() => { slideTabs(); slideSub(); });
+  const refill = (row, kids) => { [...row.children].forEach((c) => { if (!c.classList.contains('n-slide')) c.remove(); }); row.prepend(...kids.filter(Boolean)); };
   let last = '';
   function paint() {
     const p = deps.route(); const f = deps.getFleet(); const now = areaOf(p);
     const projects = (f?.apps || []).filter((a) => a.hosted);
     const sig = JSON.stringify([p, deps.getMe().admin, waiting('/reviews'), waiting('/updates'), now?.id === 'projects' ? projects.map((a) => [a.id, a.status]) : 0]);
     if (sig === last) return; last = sig;
-    clear(tabs).append(...areas().map((a) => h('button', { type: 'button', 'aria-current': a === now || a.id === now?.id ? 'true' : null, onclick: () => deps.go(a.items[0].path) }, a.label, badge(a.items.reduce((s, n) => s + waiting(n.path), 0), 'waiting'))));
+    refill(tabs, areas().map((a) => h('button', { type: 'button', 'aria-current': a === now || a.id === now?.id ? 'true' : null, onclick: () => deps.go(a.items[0].path) }, a.label, badge(a.items.reduce((s, n) => s + waiting(n.path), 0), 'waiting'))));
     const keep = sub.scrollLeft;
-    clear(sub).append(...(now?.items || []).map((n) => h('button', { type: 'button', 'aria-current': n.match(p) && !p.startsWith('/app/') ? 'page' : null, onclick: () => deps.go(n.path) }, n.path === '/onboard' && icon('plus', 15), n.label, badge(waiting(n.path), 'waiting'))));
-    if (now?.id === 'projects' && projects.length) sub.append(h('span', { class: 'n-gap', 'aria-hidden': 'true' }), ...projects.map((a) => h('button', { type: 'button', class: 'n-project', title: `${a.name}: ${STATUS_LABEL[a.status] || a.status}`, 'aria-current': p === `/app/${a.id}` || p.startsWith(`/app/${a.id}/`) ? 'page' : null, onclick: () => deps.go(`/app/${a.id}`) }, h('i', { class: 'mark', dataset: { s: a.status } }), a.name)));
-    sub.hidden = !sub.childElementCount; sub.scrollLeft = keep;
+    const row2 = ((now?.items || []).map((n) => h('button', { type: 'button', 'aria-current': n.match(p) && !p.startsWith('/app/') ? 'page' : null, onclick: () => deps.go(n.path) }, n.path === '/onboard' && icon('plus', 15), n.label, badge(waiting(n.path), 'waiting'))));
+    if (now?.id === 'projects' && projects.length) row2.push(h('span', { class: 'n-gap', 'aria-hidden': 'true' }), ...projects.map((a) => h('button', { type: 'button', class: 'n-project', title: `${a.name}: ${STATUS_LABEL[a.status] || a.status}`, 'aria-current': p === `/app/${a.id}` || p.startsWith(`/app/${a.id}/`) ? 'page' : null, onclick: () => deps.go(`/app/${a.id}`) }, h('i', { class: 'mark', dataset: { s: a.status } }), a.name)));
+    refill(sub, row2); slideTabs(); sub.hidden = !row2.length; slideSub(); sub.scrollLeft = keep;
     const on = sub.querySelector('[aria-current]'); if (on && (on.offsetLeft < sub.scrollLeft || on.offsetLeft + on.offsetWidth > sub.scrollLeft + sub.clientWidth)) sub.scrollLeft = on.offsetLeft - 24;
   }
   paintTheme(); paint();
-  return { el, paint, live, paintTheme };
+  return { el, paint, live, paintTheme, area: (p) => areaOf(p)?.id };
 }
