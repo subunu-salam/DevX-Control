@@ -4,9 +4,9 @@ DevX Fleet is its own setup, separate from DevX Control: own branch (`fleet`), o
 
 **Keys.** `.env.example` lists every setting with dummy values. `npm run keys` makes a private `.env` from it with new random keys. Never commit that file: this repo is public. On Vercel the same names go under Settings, Environment Variables.
 
-**Look.** `public/css/fleet.css` holds the colours, type and shapes. `public/js/nav.js` is the navigation and `public/js/pages/fleet.js` the home page.
+**Look.** Same layout and pages as DevX Control. Its own colours, type, logo and light theme are in `public/css/fleet.css`, loaded last.
 
-**The 3D harbour.** `public/js/world.js` draws it and `public/js/stage.js` decides when. Each project is a ship, and its distance from shore is its real answer time (`public/js/lib/fleetscale.js`, shared with the board). Every area of the app is a place the camera flies to. It stops drawing when it is off screen, lowers its resolution on slow devices, then falls back to a still picture. The round button pauses all motion.
+**The 3D view.** `public/js/world.js` draws the harbour on the home page and behind sign-in, and `public/js/stage.js` decides when. Each project is a ship, and its distance from shore is its real answer time. It stops drawing when off screen, lowers its resolution on slow devices, then falls back to a still picture, or to the original radar without WebGL.
 
 One dashboard for every DevX app: live status, start/stop/restart, logs, database browser and editor, GitHub updates with optional auto-pull, encrypted credential vault, backups, TLS/DNS checks and alerts.
 

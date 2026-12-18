@@ -38,7 +38,7 @@ export async function deployWithLog(app, { path = null, body = null, title = 'Up
 }
 
 export function updatesPage(ctx) {
-  ctx.crumbs([{ label: 'Projects', href: '#/' }, { label: 'Updates' }]);
+  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Updates' }]);
   const list = h('div', { class: 'upd-list' }); let rows = [], every = 5;
   const head = h('div', { class: 'upd-sum' });
 

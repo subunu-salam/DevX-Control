@@ -155,17 +155,18 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
   /* ---------- camera: places, and flights between them ---------- */
   const V = (x, y, z) => new T.Vector3(x, y, z);
   const PLACES = {
-    home: { at: V(7, 1.2, -1), from: V(0.04, 0.27, 1), tall: 19, wide: 70, lift: 0.36, side: 0 }, login: { at: V(-5, 4.4, -14), from: V(0.16, 0.2, 1), tall: 20, wide: 24, turn: 0.16, lift: 0.1, side: 0.2 },
+    box: { at: V(9, 0.5, -3), from: V(0.04, 0.6, 1), tall: 34, wide: 88, lift: 0.1, side: 0 },
+    home: { at: V(7, 1.2, -1), from: V(0.04, 0.27, 1), tall: 19, wide: 70, lift: 0.36, side: 0 }, login: { at: V(-5, 4.4, -14), from: V(0.16, 0.2, 1), tall: 20, wide: 24, turn: 0.1, lift: 0.1, side: 0.6 },
     projects: { at: V(-18, 2.6, 4), from: V(0.75, 0.24, 1), tall: 13, wide: 22, lift: -0.2 }, build: { at: V(-26, 5.2, -13), from: V(1, 0.12, 0.62), tall: 17, wide: 20, lift: -0.2 },
     data: { at: V(-29, 3, 17), from: V(1, 0.34, 0.5), tall: 13, wide: 17, lift: -0.2 }, operate: { at: V(-7, 6.4, -25), from: V(0.5, 0.06, 1), tall: 17, wide: 20, lift: -0.2 }, settings: { at: V(-32, 3.7, 2), from: V(1, 0.22, 0.42), tall: 13, wide: 17, lift: -0.2 },
   };
   let place = 'home', shipId = null; const now = { at: V(0, 2, 0), eye: V(10, 14, 60) }; let start = null, t0 = 0, span = 1900; const want = { at: V(0, 0, 0), eye: V(0, 0, 0) }; const tmp = V(0, 0, 0);
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   function aim(t) {
-    const s = place === 'ship' && ships.get(shipId); const narrow = cam.aspect < 1.1; const p = s ? { at: tmp.set(s.x, 1.7, s.z), from: V(0.62 + Math.sin(t * 0.12) * 0.35, 0.3, 1), tall: 10.5, wide: 12, lift: -0.2, side: 0.1 } : PLACES[place] || PLACES.home;
-    const half = Math.tan((cam.fov * Math.PI) / 360); const d = Math.max(p.tall / (2 * half), ((place === 'home' && narrow ? 88 : p.wide) / (2 * half * cam.aspect)));
+    const s = place === 'ship' && ships.get(shipId); const p = s ? { at: tmp.set(s.x, 1.7, s.z), from: V(0.62 + Math.sin(t * 0.12) * 0.35, 0.3, 1), tall: 10.5, wide: 12, lift: -0.2, side: 0.1 } : PLACES[place] || PLACES.home;
+    const half = Math.tan((cam.fov * Math.PI) / 360); const d = Math.max(p.tall / (2 * half), (p.wide / (2 * half * cam.aspect)));
     const dir = V(p.from.x, p.from.y, p.from.z); if (p.turn) dir.applyAxisAngle(V(0, 1, 0), Math.sin(t * 0.1) * p.turn); dir.normalize();
-    want.at.copy(p.at); want.at.y += (p.lift ?? -0.3) * d * half; const aside = (p.side ?? 0.4) * d * half * cam.aspect; want.at.x -= dir.z * aside; want.at.z += dir.x * aside; want.eye.copy(p.at).addScaledVector(dir, d); want.eye.x -= dir.z * aside; want.eye.z += dir.x * aside;
+    const phone = place === 'login' && cam.aspect < 1; want.at.copy(p.at); want.at.y += (phone ? -0.5 : p.lift ?? -0.3) * d * half; const aside = (phone ? 0 : p.side ?? 0.4) * d * half * cam.aspect; want.at.x -= dir.z * aside; want.at.z += dir.x * aside; want.eye.copy(p.at).addScaledVector(dir, d); want.eye.x -= dir.z * aside; want.eye.z += dir.x * aside;
   }
   const go = (name, id = null, instant = false) => { if (name === place && id === shipId && !instant) return; place = name; shipId = id; start = instant ? null : { at: now.at.clone(), eye: now.eye.clone() }; t0 = time; if (instant) { aim(time); now.at.copy(want.at); now.eye.copy(want.eye); } };
 
@@ -206,7 +207,7 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
     size(); r.render(scene, cam);
     for (const [id, el] of labels) { const s = ships.get(id); if (!s) { el.style.opacity = '0'; continue; } pv.set(s.x - 0.2, s.body.position.y + 4.3, s.g.position.z).project(cam); s.sx = (pv.x * 0.5 + 0.5) * w; s.sy = (-pv.y * 0.5 + 0.5) * hgt; s.on = pv.z < 1 && s.sx > 24 && s.sx < w - 24 && s.sy > 20 && s.sy < hgt; }
     const list = [...labels].map(([id, el]) => ({ el, s: ships.get(id) })).filter((o) => o.s && 'sx' in o.s).sort((a, b) => b.s.sy - a.s.sy); const used = [];
-    for (const { el, s } of list) { const lw = el.offsetWidth || 110; let y = s.sy; for (let n = 0; n < 12; n++) { const o = used.find((q) => Math.abs(q.x - s.sx) < (q.w + lw) / 2 + 5 && Math.abs(q.y - y) < 25); if (!o) break; y = o.y - 26; } used.push({ x: s.sx, y, w: lw }); s.ly = s.ly == null || still ? y : lerp(s.ly, y, 0.25); el.style.transform = `translate(${s.sx.toFixed(1)}px, ${s.ly.toFixed(1)}px) translate(-50%, -100%)`; el.style.opacity = s.on ? '1' : '0'; el.style.visibility = s.on ? 'visible' : 'hidden'; }
+    for (const { el, s } of list) { const lw = el.offsetWidth || 110; let y = s.sy; for (let n = 0; n < 12; n++) { const o = used.find((q) => Math.abs(q.x - s.sx) < (q.w + lw) / 2 + 5 && Math.abs(q.y - y) < 25); if (!o) break; y = o.y - 26; } used.push({ x: s.sx, y, w: lw }); const lx = Math.min(w - lw / 2 - 8, Math.max(lw / 2 + 8, s.sx)); s.ly = s.ly == null || still ? y : lerp(s.ly, y, 0.25); el.style.transform = `translate(${lx.toFixed(1)}px, ${s.ly.toFixed(1)}px) translate(-50%, -100%)`; el.style.opacity = s.on ? '1' : '0'; el.style.visibility = s.on ? 'visible' : 'hidden'; }
   }
   /** Drops the resolution, not the frame rate, on slow devices. Returns false when even that is not enough. */
   function pace(ms) { if (++frames < 20) return true; slow = slow * 0.94 + ms * 0.06; if (slow > 30 && dpr > 0.75) { dpr = dpr > 1.1 ? 1 : 0.7; w = 0; frames = 0; slow = 0; } else if (slow > 75 && frames > 70) return false; return true; }

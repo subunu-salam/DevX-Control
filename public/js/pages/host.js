@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { gauge } from '../charts.js';
 
 export function hostPage(ctx) {
-  ctx.crumbs([{ label: 'Projects', href: '#/' }, { label: 'Server' }]);
+  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Server' }]);
   const gaugesEl = h('div', { class: 'gauges' }), facts = h('div'), out = h('pre', { class: 'term', hidden: true, style: { height: 'auto', maxHeight: '220px', margin: '8px' } });
   const unmanaged = h('div');
   const show = (t) => { out.hidden = false; out.textContent = t || '(no output)'; };

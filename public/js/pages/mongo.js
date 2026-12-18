@@ -236,7 +236,7 @@ const preview = (d) => { const { _id, ...rest } = d; const s = JSON.stringify(re
 const parseJson = (t, what) => { try { const v = JSON.parse(t || '{}'); return v; } catch { throw new Error(`${what} is not valid JSON.`); } };
 
 export function databasesPage(ctx) {
-  ctx.crumbs([{ label: 'Projects', href: '#/' }, { label: 'Databases' }]);
+  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Databases' }]);
   const st = { cid: sessionStorage.getItem('dc-mg-c') || '', db: '', coll: '', skip: 0, limit: 25, total: 0, docs: [], filter: '{}', sort: '{"_id":1}' };
   const side = h('aside', { class: 'panel mg-side' });
   const main = h('section', { class: 'panel mg-main' });

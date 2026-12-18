@@ -3,16 +3,16 @@
 .orbit-sub button { flex: 0 0 auto; border-radius: 999px; }
 .orbit-grid { display: grid; gap: 12px; }
 @media (min-width: 840px) { .orbit-split { display: grid; grid-template-columns: 1.1fr .9fr; gap: 12px; align-items: start; } }
-.heat { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255,.06); }
+.heat { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,.06); }
 .heat i { display: block; height: 100%; }
 .constellation { position: relative; min-height: 280px; }
 .star { position: absolute; width: 92px; text-align: center; transform: translate(-50%, -50%); }
 .star b { display: block; font-size: 12px; }
 .frames { display: grid; gap: 12px; }
 @media (min-width: 720px) { .frames { grid-template-columns: 280px 1fr; } }
-.phone, .desk { border: 1px solid var(--line); border-radius: 28px; overflow: hidden; background: #000000; }
+.phone, .desk { border: 1px solid var(--line); border-radius: 28px; overflow: hidden; background: #000; }
 .phone { width: min(100%, 280px); }
-.phone iframe, .desk iframe { width: 100%; border: 0; background: #111111; }
+.phone iframe, .desk iframe { width: 100%; border: 0; background: #111; }
 .phone iframe { height: 520px; }
 .desk iframe { height: 420px; }
 .orbit-canvas { width: 100%; height: min(72vh, 640px); border-radius: 28px; display: block; }

@@ -13,7 +13,7 @@ const score = (q, text) => {
 
 export function openPalette({ admin = true, fleet, go, refresh, toggleTheme, signOut }) {
   const items = [
-    { label: 'All projects', hint: 'g f', ic: 'radar', run: () => go('/') },
+    { label: 'Fleet overview', hint: 'g f', ic: 'radar', run: () => go('/') },
     { label: 'Autopilot', hint: 'g p', ic: 'flow', run: () => go('/pipeline') },
     { label: 'Change reports', hint: 'g r', ic: 'diff', run: () => go('/reviews') },
     { label: 'Onboard a GitHub repo', admin: true, hint: 'g o', ic: 'github', run: () => go('/onboard') },

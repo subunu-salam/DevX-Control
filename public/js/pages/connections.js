@@ -9,7 +9,7 @@ const head = (t, ...r) => h('div', { class: 'panel-head' }, h('h2', {}, t), h('s
 const GB = (b) => (b ? `${(b / 1073741824).toFixed(1)} GB` : '');
 
 export function connectionsPage(ctx) {
-  ctx.crumbs([{ label: 'Projects', href: '#/' }, { label: 'Connections' }]);
+  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Connections' }]);
   const host = h('div', { class: 'stack' });
   let es = null;
 

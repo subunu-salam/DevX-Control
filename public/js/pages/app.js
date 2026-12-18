@@ -50,7 +50,7 @@ export function appPage(ctx) {
   const cleanup = [];
   const HOSTED_TABS = ['overview', 'source', 'secrets', 'visual', 'look', 'upgrades', 'releases', 'activity'];
   const TABS = ALL_TABS.filter(([k]) => (!app.hosted || HOSTED_TABS.includes(k)) && (k !== 'database' || app.hasDb) && (ctx.me?.admin !== false || !['database', 'secrets', 'domain'].includes(k)));
-  ctx.crumbs([{ label: 'Projects', href: '#/' }, { label: app.name }]);
+  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: app.name }]);
 
   /* ---------- header ---------- */
   const orbSlot = h('span'), word = h('span', { class: 'status-word' }), metaRow = h('div', { class: 'meta' }), ctas = h('div', { class: 'ctas' });

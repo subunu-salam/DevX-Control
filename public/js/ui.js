@@ -29,6 +29,8 @@ export function append(el, kids) {
   return el;
 }
 export const clear = (el) => { while (el.firstChild) el.firstChild.remove(); return el; };
+/** The DevX Fleet flag. */
+export const flagMark = () => h('svg', { class: 'flag-mark', viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': 'true' }, h('path', { d: 'M4 2v20', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round' }), h('path', { class: 'cloth', d: 'M4 3h17l-5.500 5.500L21 14H4z' }));
 export const $ = (sel, root = document) => root.querySelector(sel);
 
 /* ---------------- icons (24px grid, 1.5 stroke to match regular-weight text) ---------------- */

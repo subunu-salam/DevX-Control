@@ -1,4 +1,4 @@
-// The window onto the 3D harbour. One element that moves from the sign-in page into the app, so signing in is a flight too.
+// The window onto the 3D harbour: the 3D box on the home page and the sign-in background share this one element.
 // It owns when to draw: never while off screen, in a hidden tab, or paused.
 import { h, clear, icon } from './ui.js';
 
@@ -12,7 +12,7 @@ export function getStage() {
   const canvas = h('canvas', { 'aria-hidden': 'true' }); const tags = h('div', { class: 'st-tags' }); const slot = h('div', { class: 'st-slot' });
   const toggle = h('button', { class: 'st-pause', type: 'button', onclick: () => { on = !(on && !tired); tired = false; asked = on; try { localStorage.setItem('fleet-motion', on ? 'on' : 'off'); } catch { /* private mode */ } paintToggle(); run(); } });
   const el = h('section', { class: 'stage', 'aria-label': 'Harbour view of your projects', dataset: { place: 'login' } }, canvas, tags, slot, toggle);
-  let world = null, on = choice() ? choice() === 'on' : !reduce.matches, asked = choice() === 'on', tired = false, visible = true, raf = 0, last = 0, place = ['login', null], apps = [], position = () => 0, hovered = null, onPick = null; const heard = new Set();
+  let settled; const ready = new Promise((ok) => { settled = ok; }); let world = null, on = choice() ? choice() === 'on' : !reduce.matches, asked = choice() === 'on', tired = false, visible = true, raf = 0, last = 0, place = ['login', null], apps = [], position = () => 0, hovered = null, onPick = null; const heard = new Set();
   const paintToggle = () => { const go = on && !tired; const t = go ? 'Pause motion' : 'Play motion'; clear(toggle).append(icon(go ? 'pause' : 'play', 16)); toggle.title = t; toggle.setAttribute('aria-label', t); document.documentElement.classList.toggle('still', !on); };
   const hover = (id) => { if (id === hovered) return; hovered = id; world?.setHover(id); for (const [k, t] of world?.labels || []) t.classList.toggle('on', k === id); heard.forEach((f) => f(id)); };
   const night = () => document.documentElement.dataset.theme === 'dark';
@@ -51,12 +51,12 @@ export function getStage() {
   paintToggle();
   if (supported()) {
     import('./world.js').then(({ createWorld }) => {
-      world = createWorld(canvas, { onPick: (id) => onPick?.(id), onHover: hover }); world.setNight(night(), true); world.go(place[0], place[1], true); paintFleet(); el.classList.add('ready'); run();
-    }).catch((e) => { console.warn('3D view not available:', e.message); el.classList.add('flat'); });
-  } else el.classList.add('flat');
+      world = createWorld(canvas, { onPick: (id) => onPick?.(id), onHover: hover }); world.setNight(night(), true); world.go(place[0], place[1], true); paintFleet(); el.classList.add('ready'); run(); settled(true);
+    }).catch((e) => { console.warn('3D view not available:', e.message); el.classList.add('flat'); settled(false); });
+  } else { el.classList.add('flat'); settled(false); }
 
   one = {
-    el, hover, onHover: (f) => { heard.add(f); return () => heard.delete(f); }, pick: (f) => { onPick = f; },
+    el, ready, hover, onHover: (f) => { heard.add(f); return () => heard.delete(f); }, pick: (f) => { onPick = f; },
     show(name, id = null) { place = [name, id]; el.dataset.place = name; if (world) { world.go(name, id); if (!on || tired) run(); } },
     fleet(list, pos) { apps = list; position = pos; paintFleet(); },
     fill(node) { clear(slot); if (node) slot.append(node); },

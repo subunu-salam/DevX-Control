@@ -1,9 +1,0 @@
-/* Component structure for the inner pages. It sits in a lower layer, so fleet.css always decides how things look. */
-@import url("/css/app.css") layer(base);
-@import url("/css/fx.css") layer(base);
-@import url("/css/glass.css") layer(base);
-@import url("/css/v2.css") layer(base);
-@import url("/css/space.css") layer(base);
-@import url("/css/orbit.css") layer(base);
-@import url("/css/kits.css") layer(base);
-@import url("/css/assistant.css") layer(base);

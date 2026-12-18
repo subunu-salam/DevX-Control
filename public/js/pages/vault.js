@@ -83,7 +83,7 @@ export function credentialsPanel(app, apps, initial) {
 
 /** All apps. */
 export function vaultPage(ctx) {
-  ctx.crumbs([{ label: 'Projects', href: '#/' }, { label: 'Vault' }]);
+  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Vault' }]);
   const apps = ctx.fleet.apps.map((a) => ({ id: a.id, name: a.name }));
   const host = h('div'); let all = [], q = '', appFilter = '';
   const paint = () => {

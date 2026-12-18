@@ -1,6 +1,6 @@
 // App shell: auth gate, router, polling, theme, command palette wiring.
-import { openAppearance } from './scheme-ui.js';
-import { h, clear, icon, toast, fmt, $, modal } from './ui.js';
+import { schemePicker, openAppearance } from './scheme-ui.js';
+import { h, clear, icon, toast, fmt, $, modal , flagMark } from './ui.js';
 import { api, setCsrf, setUnauthHandler } from './api.js';
 import { loginView } from './pages/login.js';
 import { fleetPage } from './pages/fleet.js';
@@ -27,16 +27,14 @@ import { orbitPage } from './pages/orbit.js';
 import { automationPage } from './pages/automation.js';
 import { ledgerPage } from './pages/ledger.js';
 import { databasesPage } from './pages/mongo.js';
-import { makeNav } from './nav.js';
-import { getStage } from './stage.js';
-import { inView, position } from './lib/fleetscale.js';
+import { makeSidebar } from './sidebar.js';
 import { mountAssistant } from './assistant.js';
 
 const root = document.getElementById('app');
-const state = { view: (() => { try { return localStorage.getItem('fleet-view') || 'live'; } catch { return 'live'; } })(), fleet: null, page: null, session: null, timer: null, ticker: null, failures: 0 };
+const state = { fleet: null, page: null, session: null, timer: null, ticker: null, failures: 0 };
 
 const NAV = [
-  { path: '/', label: 'All projects', icon: 'fleet', pip: 'fleet', g: 'main', match: (p) => p === '/' || p.startsWith('/app/') },
+  { path: '/', label: 'Overview', icon: 'radar', pip: 'fleet', g: 'main', match: (p) => p === '/' || p.startsWith('/app/') },
   { path: '/pipeline', label: 'Autopilot', icon: 'flow', g: 'main', match: (p) => p === '/pipeline' },
   { path: '/reviews', label: 'Reviews', icon: 'diff', pip: 'reviews', g: 'main', match: (p) => p.startsWith('/reviews') },
   { path: '/studio', label: 'Studio', icon: 'cube', g: 'main', match: (p) => p === '/studio' },
@@ -56,11 +54,15 @@ const NAV = [
   { path: '/automation', label: 'Automation', icon: 'gauge', g: 'system', note: 'Orbit switches, all off', match: (p) => p === '/automation' },
 ];
 const ADMIN_ONLY = new Set(['/connections', '/databases', '/vault', '/host', '/users', '/onboard', '/create']);
+let MAIN = [], SYSTEM = [];
 const me = { admin: true, operate: true };
 function applyRole(s) {
   me.admin = s.role === 'admin'; me.operate = me.admin || s.access === 'operate';
+  const vis = (n) => me.admin || !ADMIN_ONLY.has(n.path);
+  MAIN = NAV.filter((n) => n.g === 'main' && vis(n)); SYSTEM = NAV.filter((n) => n.g === 'system' && vis(n));
 }
 applyRole({ role: 'admin' });
+const dockList = () => ['/', '/pipeline', '/onboard', '/reviews'].filter((p) => me.admin || p !== '/onboard');
 const route = () => { const p = location.hash.replace(/^#/, '') || '/'; return p.startsWith('/') ? p : '/' + p; };
 const go = (p) => { if (route() === p) renderPage(); else location.hash = p; };
 
@@ -79,7 +81,7 @@ async function refresh() {
   try {
     state.fleet = await api('/fleet');
     state.failures = 0;
-    state.page?.update?.(state.fleet); syncStage();
+    state.page?.update?.(state.fleet);
     paintChrome();
   } catch (e) {
     if (e.status === 401) return;
@@ -89,35 +91,98 @@ async function refresh() {
 }
 
 let shell = null;
-function buildShell() {
-  const nav = makeNav({ NAV, ADMIN_ONLY, route, go, getFleet: () => state.fleet, getMe: () => me, getUser: () => state.session?.user, palette, theme, openAppearance, signOut });
-  const crumbs = h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb', hidden: true });
-  const main = h('main', { id: 'main', tabindex: -1 }); const stage = getStage(); stage.fill(null); stage.pick((id) => go(`/app/${id}`));
-  const el = h('div', { class: 'shell' }, nav.el, stage.el, h('div', { class: 'main-col' }, crumbs, main));
-  return { el, crumbs, main, nav, stage, paintTheme: nav.paintTheme };
+const navBtn = (n, cls = 'nv') => h('button', { class: cls, dataset: { path: n.path }, 'aria-label': n.label, onclick: () => go(n.path) }, icon(n.icon, 20), h('span', { class: 'lb' }, n.label), n.pip && h('i', { class: 'pip', dataset: { pip: n.pip }, hidden: true }));
+function spaceBg() {
+  return h('div', { class: 'space', 'aria-hidden': 'true' }, h('i', { class: 'neb n1' }), h('i', { class: 'neb n2' }), h('i', { class: 'stars s1' }), h('i', { class: 'stars s2' }), h('i', { class: 'stars s3' }), h('i', { class: 'planet' }));
 }
 
-const syncStage = () => { if (shell && state.fleet) shell.stage.fleet(inView(state.fleet, state.view), position); };
-/** Every area is a place in the harbour. A project's own pages follow its ship. */
-function sail(p) {
-  const id = /^\/app\/([a-z0-9-]+)/.exec(p)?.[1];
-  if (id) { const a = state.fleet.apps.find((x) => x.id === id); if (a && !inView(state.fleet, state.view).some((x) => x.id === id)) { state.view = a.hosted ? 'live' : 'sample'; syncStage(); } return shell.stage.show('ship', id); }
-  shell.stage.show(p === '/' ? 'home' : p === '/onboard' ? 'projects' : shell.nav.area(p) || 'projects');
+// Mobile and desktop: one button opens colors, themes, kits and fine tuning.
+function colorMenu() {
+  const S = window.dcScheme; if (!S) return null;
+  const dot = h('i', { class: 'cdot' });
+  const paint = () => {
+    const skin = S.getSkin?.() || { scheme: S.get() };
+    const dotc = skin.scheme === 'custom' && skin.custom ? skin.custom : (S.SCHEMES[skin.scheme] || S.SCHEMES.violet).dot;
+    dot.style.setProperty('--c', dotc);
+  };
+  const btn = h('button', { class: 'nv ico', type: 'button', 'aria-label': 'Console color, themes and kits', title: 'Console look', onclick: () => openAppearance() }, dot);
+  window.addEventListener('dc:scheme', paint);
+  window.addEventListener('dc:look', paint);
+  paint();
+  return h('div', { class: 'sys-wrap mob-only' }, btn);
+}
+function buildShell() {
+  const live = h('div', { class: 'live', role: 'status' }, h('i'), h('span'));
+  const themeBtn = h('button', { class: 'menu-row', onclick: () => { theme(); paintTheme(); } });
+  let menu = null;
+  const closeMenu = () => { menu?.remove(); menu = null; sysBtn.setAttribute('aria-expanded', 'false'); };
+  const openMenu = () => {
+    menu = h('div', { class: 'sysmenu', role: 'menu' }, h('div', { class: 'hud-eyebrow' }, 'System'),
+      SYSTEM.map((n) => h('button', { class: 'menu-row', role: 'menuitem', dataset: { path: n.path }, onclick: () => { closeMenu(); go(n.path); } }, icon(n.icon, 18), h('span', {}, h('b', {}, n.label), h('small', {}, n.note)), n.pip && h('i', { class: 'pip', dataset: { pip: n.pip }, hidden: true }))),
+      h('hr'), themeBtn,
+      h('div', { class: 'look-block' }, h('div', { class: 'hud-eyebrow' }, 'Color'), schemePicker(), h('button', { class: 'menu-row', type: 'button', role: 'menuitem', onclick: () => { closeMenu(); openAppearance(); } }, icon('palette', 18), h('span', {}, h('b', {}, 'Themes, kits, customize'), h('small', {}, 'Component look for this console')))),
+      h('button', { class: 'menu-row', role: 'menuitem', onclick: () => { closeMenu(); signOut(); } }, icon('logout', 18), h('span', {}, h('b', {}, 'Sign out'))));
+    paintTheme(); sysWrap.append(menu); sysBtn.setAttribute('aria-expanded', 'true'); paintChrome();
+  };
+  const sysBtn = h('button', { class: 'nv', 'aria-haspopup': 'menu', 'aria-expanded': 'false', dataset: { group: 'system' }, onclick: (e) => { e.stopPropagation(); menu ? closeMenu() : openMenu(); } }, icon('grid', 20), h('span', { class: 'lb' }, 'System'), h('i', { class: 'pip', dataset: { pip: 'updates' }, hidden: true }));
+  const sysWrap = h('div', { class: 'sys-wrap' }, sysBtn);
+  document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu) { closeMenu(); sysBtn.focus(); } });
+  const pill = h('nav', { class: 'pill', 'aria-label': 'Main' },
+    h('a', { class: 'brand', href: '#/', 'aria-label': 'DevX Fleet home' }, h('span', { class: 'logo' }, flagMark()), h('span', { class: 'wm' }, h('b', {}, 'DEVX'), h('small', {}, 'FLEET'))),
+    h('div', { class: 'nvs' }, MAIN.map((n) => navBtn(n)), sysWrap),
+    h('span', { class: 'vr' }),
+    live,
+    h('button', { class: 'nv ico', 'aria-label': 'Search', onclick: () => palette() }, icon('search', 19)),
+    me.admin && h('button', { class: 'cta', onclick: () => go('/onboard') }, icon('plus', 16), h('span', {}, 'Onboard repo')),
+    colorMenu(),
+    h('button', { class: 'nv ico mob-only', 'aria-label': 'Theme', onclick: () => { theme(); paintTheme(); } }, icon('sun', 19)));
+  const more = () => {
+    const sec = (title, list) => [h('div', { class: 'hud-eyebrow' }, title), h('div', { class: 'sheet-grid' }, list.map((n) => h('button', { class: 'sheet-item', onclick: () => { m.close(); go(n.path); } }, icon(n.icon, 22), h('b', {}, n.label), h('small', {}, n.note || '')))) ];
+    const d = h('div', { class: 'dialog sheet hud', role: 'dialog', 'aria-label': 'More' },
+      ...sec('Workspace', [MAIN.find((n) => n.path === '/studio'), MAIN.find((n) => n.path === '/create'), MAIN.find((n) => n.path === '/design'), me.admin && { path: '/onboard', label: 'Onboard repo', icon: 'github', note: 'Add a project' }].filter(Boolean)),
+      ...sec('System', SYSTEM),
+      h('div', { class: 'sheet-foot' }, h('button', { class: 'btn', onclick: () => { m.close(); openAppearance(); } }, icon('palette', 16), 'Look'), h('button', { class: 'btn', onclick: () => { m.close(); theme(); paintTheme(); } }, icon('sun', 16), 'Theme'), h('button', { class: 'btn', onclick: () => { m.close(); signOut(); } }, icon('logout', 16), 'Sign out')));
+    const m = modal(d);
+  };
+  const dock = h('nav', { class: 'dock', 'aria-label': 'Quick navigation' },
+    dockList().map((p) => { if (p === '/onboard') return h('button', { class: 'dk fab', 'aria-label': 'Onboard repo', onclick: () => go('/onboard') }, icon('plus', 24)); return navBtn(NAV.find((n) => n.path === p), 'dk'); }),
+    h('button', { class: 'dk', 'aria-label': 'More', dataset: { group: 'system' }, onclick: more }, icon('menu', 20), h('span', { class: 'lb' }, 'More')));
+  const side = makeSidebar({ NAV, route, go, getFleet: () => state.fleet, getMe: () => me, palette, theme, paintTheme: () => paintTheme(), openAppearance, signOut });
+  const crumbs = h('div', { class: 'crumbs', 'aria-label': 'Breadcrumb' });
+  const main = h('main', { id: 'main', tabindex: -1 });
+  const bar = h('header', { class: 'hud-top' }, pill);
+  const el = h('div', { class: 'shell' }, spaceBg(), bar, side.el, h('div', { class: 'main-col' }, crumbs, main), dock);
+  const paintTheme = () => { const dark = document.documentElement.dataset.theme === 'dark'; clear(themeBtn).append(icon(dark ? 'sun' : 'moon', 18), h('span', {}, h('b', {}, dark ? 'Light theme' : 'Dark theme'))); };
+  paintTheme();
+  addEventListener('scroll', () => bar.classList.toggle('scrolled', scrollY > 8), { passive: true });
+  return { el, rail: el, pill, dock, crumbs, live, main, paintTheme, side };
 }
 
 function paintChrome() {
   if (!shell) return;
-  const f = state.fleet; const age = f ? Date.now() - f.lastTick : Infinity; const live = shell.nav.live;
-  shell.nav.paint();
-  live.classList.toggle('stale', state.failures === 0 && age > 45000);
-  live.classList.toggle('dead', state.failures >= 2);
-  live.lastChild.textContent = state.failures >= 2 ? 'Connection lost, retrying' : f?.lastTick ? `Checked ${fmt.dur(age)} ago` : 'Starting';
+  const f = state.fleet;
+  shell.side.paint();
+  const age = f ? Date.now() - f.lastTick : Infinity;
+  for (const dot of [shell.live, shell.side.live]) {
+    dot.classList.toggle('stale', state.failures === 0 && age > 45000);
+    dot.classList.toggle('dead', state.failures >= 2);
+    dot.lastChild.textContent = state.failures >= 2 ? 'Connection lost, retrying' : f?.lastTick ? `Updated ${fmt.dur(age)} ago` : 'Starting';
+  }
+  const set = (k, n) => shell.el.querySelectorAll(`.pip[data-pip="${k}"]`).forEach((i) => { i.hidden = !n; i.textContent = n > 1 || k !== 'fleet' ? String(n) : ''; });
+  set('fleet', f ? f.summary.down + f.summary.degraded : 0);
+  set('updates', f ? f.apps.filter((a) => a.behind > 0).length : 0);
+  set('reviews', f?.summary.reviews || 0);
+  const p = route();
+  shell.el.querySelectorAll('[data-path]:not(.sb-btn)').forEach((b) => { const n = NAV.find((x) => x.path === b.dataset.path); if (n.match(p)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  const inSys = SYSTEM.some((n) => n.match(p) ) || p === '/onboard' || p === '/studio' && false;
+  shell.el.querySelectorAll('[data-group="system"]').forEach((b) => { if (inSys) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }
 
 function crumbs(parts) {
   clear(shell.crumbs);
-  shell.crumbs.hidden = parts.length < 3 && !route().startsWith('/app/');
-  if (shell.crumbs.hidden) return;
+  shell.crumbs.hidden = parts.length < 2;
+  if (parts.length < 2) return;
   parts.forEach((c, i) => {
     if (i) shell.crumbs.append(h('span', { class: 'sep', 'aria-hidden': 'true' }, '/'));
     shell.crumbs.append(c.href ? h('a', { href: c.href }, c.label) : h('span', { class: 'here' }, c.label));
@@ -126,10 +191,10 @@ function crumbs(parts) {
 
 function renderPage() {
   if (!shell || !state.fleet) return;
-  state.page?.destroy?.(); shell.stage.fill(null);
+  state.page?.destroy?.();
   const p = route();
   if (!me.admin && ADMIN_ONLY.has(p)) return go('/');
-  const ctx = { stage: shell.stage, syncStage, fleet: state.fleet, go, refresh, crumbs, state, palette, me };
+  const ctx = { fleet: state.fleet, go, refresh, crumbs, state, palette, me };
   let page;
   const m = /^\/app\/([a-z0-9-]+)(?:\/([a-z]+))?$/.exec(p);
   if (m) {
@@ -154,13 +219,13 @@ function renderPage() {
   else if (p === '/backups') page = backupsPage(ctx);
   else if (p === '/activity') page = activityPage(ctx);
   else if (p === '/host') page = hostPage(ctx);
-  else { crumbs([{ label: 'Projects' }]); page = fleetPage(ctx); }
+  else { crumbs([{ label: 'Overview' }]); page = fleetPage(ctx); }
   state.page = page;
   clear(shell.main).append(page.el);
-  document.title = page.title && page.title !== 'Fleet' ? `${page.title} - DevX Fleet` : 'DevX Fleet';
-  paintChrome(); sail(p);
+  document.title = `${page.title || 'Fleet'} · DevX Fleet`;
+  paintChrome();
   window.scrollTo(0, 0);
-  motion.page(shell.main);
+  motion.page(shell.main); motion.decode(shell.main);
 }
 
 function palette() {
@@ -206,6 +271,7 @@ async function boot() {
 setUnauthHandler(() => { if (shell) { toast('Your session expired. Sign in again.', 'bad'); showLogin(); } });
 window.addEventListener('hashchange', renderPage);
 window.addEventListener('dc:setup', () => me.admin && maybeSetup({ force: true, go }));
+window.addEventListener('dc:content', () => shell && (motion.page(shell.main), motion.decode(shell.main)));
 document.addEventListener('keydown', (e) => {
   if (!shell) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);

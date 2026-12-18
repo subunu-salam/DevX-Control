@@ -1,8 +1,12 @@
-// Home: one board for every project. The middle column is a chart of the water between your visitors and each project:
-// the further out a project sits, the longer it takes to answer.
-import { h, clear, icon, fmt, STATUS_LABEL, actionBtn, confirmDialog, toast } from '../ui.js';
+import { schemePicker } from '../scheme-ui.js';
+import { h, clear, icon, fmt, orb, STATUS_LABEL, actionBtn, confirmDialog, toast } from '../ui.js';
 import { api } from '../api.js';
-import { LINES, position, inView } from '../lib/fleetscale.js';
+import { sparkline, radar } from '../charts.js';
+import { fx } from '../fx.js';
+import { getStage } from '../stage.js';
+import { inView, position } from '../lib/fleetscale.js';
+
+const GROUP_ORDER = ['Live projects', 'AI', 'Platforms', 'Sites'];
 
 export function lifecycleButtons(app, refresh, { sm = true, labels = false } = {}) {
   const run = (action) => async () => {
@@ -20,103 +24,121 @@ export function lifecycleButtons(app, refresh, { sm = true, labels = false } = {
   return [restart, toggle];
 }
 
-/* ---------- the chart scale ---------- */
-const BAD = ['down', 'crashing', 'degraded'];
-/** How far a depth line bends at a given height. Every line and mark uses it, so a mark is always on the right side of a line. */
-const bend = (y) => Math.sin(y / 61) * 5 + Math.sin(y / 23 + 1.700) * 2.200;
+function vessel(app, ctx) {
+  const refs = {};
+  const el = h('article', { class: 'vessel', dataset: { id: app.id } });
+  const who = h('div', { class: 'who' }, (refs.orb = h('span')), h('div', { style: { minWidth: 0 } },
+    h('div', { class: 'name' }, (refs.link = h('a', { href: `#/app/${app.id}` }, app.name)), (refs.word = h('span', { class: 'status-word' }))),
+    h('div', { class: 'tag' }, app.tagline)));
+  refs.upd = h('span', { class: 'extra' });
+  refs.urls = h('div', { class: 'urls' }, app.urls.map((u) => h('a', { class: 'chip link', href: u.url, target: '_blank', rel: 'noopener noreferrer', title: `Open ${u.url}` }, u.label, icon('external', 12))), refs.upd);
+  refs.pods = h('div', { class: 'pods' });
+  refs.cpuBar = h('i'); refs.memBar = h('i'); refs.cpuTxt = h('b'); refs.memTxt = h('b');
+  const mid = h('div', { class: 'mid' }, refs.pods, h('div', { class: 'load' },
+    h('div', {}, h('span', {}, 'CPU', refs.cpuTxt), h('div', { class: 'meter' }, refs.cpuBar)),
+    h('div', {}, h('span', {}, 'Memory', refs.memTxt), h('div', { class: 'meter mem' }, refs.memBar))));
+  refs.spark = h('div'); refs.ms = h('div', { class: 'ms' });
+  const pulse = h('div', { class: 'pulse' }, refs.spark, refs.ms);
+  refs.up = h('div', { class: 'up' });
+  refs.acts = h('div', { class: 'acts' });
+  el.append(who, refs.urls, mid, pulse, refs.up, refs.acts);
 
-function drawWater(svg, w, hgt) {
-  clear(svg);
-  if (!w || !hgt) return;
-  svg.setAttribute('viewBox', `0 0 ${w} ${hgt}`);
-  const edge = (pct, k = 1) => { const pts = []; for (let y = 0; y <= hgt + 8; y += 8) pts.push(`${((pct / 100) * w + bend(y) * k).toFixed(1)} ${Math.min(y, hgt)}`); return pts; };
-  const bands = LINES.map(position);
-  [...bands].reverse().forEach((b, i) => svg.append(h('path', { class: `depth d${bands.length - i}`, d: `M0 0 L${edge(b).join(' L')} L0 ${hgt} Z` })));
-  bands.forEach((b) => svg.append(h('path', { class: 'contour', d: `M${edge(b).join(' L')}` })));
-}
-
-const host = (a) => (a.urls[0]?.url || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
-const certDays = (a) => { const d = a.checks.map((c) => c.cert?.validTo).filter(Boolean).map((t) => Math.floor((t - Date.now()) / 86400e3)); return d.length ? Math.min(...d) : null; };
-const order = (a, b) => (BAD.includes(b.status) - BAD.includes(a.status)) || ((a.ms ?? 1e9) - (b.ms ?? 1e9)) || a.name.localeCompare(b.name);
-
-/** The same ship as in the harbour above, seen from the side. */
-const boat = (color) => h('svg', { class: 'boat', viewBox: '0 0 34 24', width: 34, height: 24, 'aria-hidden': 'true', style: { '--hull': color } }, h('path', { class: 'b-top', d: 'M8 13V6h6v7zM15 13V9h5v4zM21 13v-3h4v3z' }), h('path', { class: 'b-hull', d: 'M3 13h29l-4.500 7.500H7z' }));
-
-function row(app, ctx) {
-  const r = {};
-  const el = h('li', { class: 'row-p', dataset: { id: app.id } },
-    h('div', { class: 'who' }, (r.mark = h('i', { class: 'mark' })), h('div', {}, h('a', { class: 'name', href: `#/app/${app.id}` }, app.name.replace(/ \(sample\)$/, '')), (r.sub = h('span', { class: 'sub' })))),
-    h('div', { class: 'lane' }, (r.pin = h('span', { class: 'pin' }, boat(app.hull), (r.ms = h('b'))))),
-    (r.up = h('span', { class: 'c-up' })), (r.cert = h('span', { class: 'c-cert' })), (r.git = h('span', { class: 'c-git' })), (r.acts = h('span', { class: 'c-acts' })));
-  el.addEventListener('pointerenter', () => ctx.stage.hover(app.id)); el.addEventListener('pointerleave', () => ctx.stage.hover(null));
-  let was = '', first = true;
-  function update(a) {
-    const bad = BAD.includes(a.status); const none = a.ms == null || a.status === 'down' || a.status === 'stopped' || a.status === 'unknown';
-    el.dataset.s = a.status; r.mark.dataset.s = a.status; r.mark.title = STATUS_LABEL[a.status] || a.status;
-    r.sub.textContent = bad || a.status !== 'healthy' ? `${STATUS_LABEL[a.status] || a.status}, ${host(a)}` : a.hosted ? host(a) : `${a.containers.length} container${a.containers.length === 1 ? '' : 's'}, ${fmt.pct(a.cpu, 1)} CPU, ${fmt.bytes(a.mem)}`;
-    const x = none ? 0 : position(a.ms);
-    r.pin.classList.toggle('none', none); r.pin.classList.toggle('flip', x > 72);
-    if (first) { first = false; r.pin.style.setProperty('--x', '0'); requestAnimationFrame(() => requestAnimationFrame(() => r.pin.style.setProperty('--x', String(x)))); } else r.pin.style.setProperty('--x', String(x));
-    r.ms.textContent = none ? (a.status === 'stopped' ? 'Stopped' : a.status === 'unknown' ? 'Checking' : 'No answer') : fmt.ms(a.ms);
-    const days = certDays(a);
-    r.up.textContent = a.uptime24h != null ? `${a.uptime24h}%` : '-';
-    r.cert.textContent = days != null ? `${days} days` : '-'; r.cert.classList.toggle('late', days != null && days < 14);
-    clear(r.git).append(a.hosted ? (a.repo ? h('a', { href: `#/app/${a.id}/source`, 'aria-label': `View the code of ${a.name}` }, 'View code') : 'No repo') : a.behind > 0 ? h('a', { href: `#/app/${a.id}/deploy` }, `${a.behind} new commit${a.behind > 1 ? 's' : ''}`) : 'Up to date');
-    const sig = `${a.status}${a.stopped}`;
-    if (sig !== was) { was = sig; clear(r.acts).append(...(a.hosted ? [h('a', { class: 'btn sm', href: a.urls[0].url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Open ${a.name} site` }, 'Open site', icon('external', 14))] : lifecycleButtons(a, ctx.refresh))); }
+  let sig = '';
+  function update(a, selected) {
+    app = a;
+    el.classList.toggle('on', selected);
+    clear(refs.upd).append(...[a.behind > 0 && h('a', { class: 'chip warn link', href: `#/app/${a.id}/deploy`, title: 'New commits on GitHub' }, icon('bolt', 12), `${a.behind} update${a.behind > 1 ? 's' : ''}`), a.hasDb && h('a', { class: 'chip link', href: `#/app/${a.id}/database`, title: 'Browse and edit the database' }, icon('table', 12), 'Data')].filter(Boolean));
+    clear(refs.orb).append(orb(a.status));
+    refs.word.textContent = STATUS_LABEL[a.status] || a.status;
+    refs.word.dataset.s = a.status;
+    clear(refs.pods).append(...a.containers.map((c) => h('span', { class: 'pod', dataset: { s: c.state }, title: `${c.name}: ${c.state}${c.restarts ? `, ${c.restarts} restart(s)` : ''}` }, h('i'), c.name.replace(new RegExp(`^${a.id}-?`), '') || a.id)));
+    refs.cpuTxt.textContent = fmt.pct(a.cpu, 1);
+    refs.cpuBar.style.width = `${Math.min(100, a.cpu)}%`;
+    refs.memTxt.textContent = fmt.bytes(a.mem);
+    refs.memBar.style.width = `${Math.min(100, (a.mem / (ctx.fleet.host?.memTotal || 16 * 2 ** 30)) * 100 * 4)}%`;
+    mid.lastChild.hidden = !!a.hosted;
+    clear(refs.spark).append(sparkline(a.spark.ms));
+    clear(refs.ms).append(a.ms != null ? `${a.ms} ms` : '-', h('small', {}, a.ms != null ? 'avg response' : 'no response'));
+    clear(refs.up).append(h('b', {}, a.uptime24h != null ? `${a.uptime24h}%` : '-'), `24h uptime`);
+    const s = a.status + a.stopped;
+    if (s !== sig) { sig = s; clear(refs.acts).append(...(a.hosted ? [h('span', { class: 'chip' }, 'live')] : lifecycleButtons(a, ctx.refresh))); }
   }
-  const place = () => { const y = el.offsetTop + el.offsetHeight / 2; r.pin.style.setProperty('--bend', `${bend(y).toFixed(1)}px`); };
-  return { el, update, place };
+  return { el, update };
 }
 
 export function fleetPage(ctx) {
-  const notes = h('div'); const title = h('h1'); const lede = h('p', { class: 'lede' });
-  const facts = h('dl', { class: 'facts' });
-  const svg = h('svg', { class: 'water', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
-  const list = h('ol', { class: 'rows' }); const body = h('div', { class: 'board-body' }, svg, list);
-  const scale = h('div', { class: 'scale' }, LINES.map((ms) => h('span', { style: { left: `${position(ms)}%` } }, fmt.ms(ms).replace('.0', ''))));
-  const pick = h('div', { class: 'seg', role: 'group', 'aria-label': 'Which projects to show' });
-  const simulated = h('p', { class: 'board-note', hidden: true }, 'Sample projects show made-up numbers. They are here to try features that need a server.');
-  const events = h('ol', { class: 'log' });
-  ctx.stage.fill(h('header', { class: 'home-head' }, h('div', {}, title, lede), facts));
-  const unhover = ctx.stage.onHover((id) => { for (const [k, r] of rows) r.el.classList.toggle('lit', k === id); });
-  const el = h('div', { class: 'home' }, notes,
-    h('section', { class: 'board', 'aria-label': 'Projects' },
-      h('div', { class: 'board-bar' }, pick),
-      h('div', { class: 'board-head', 'aria-hidden': 'true' }, h('span', {}, 'Project'), h('div', { class: 'lane-head' }, h('span', { class: 'cap' }, 'Time to answer a visitor'), scale), h('span', { class: 'c-up' }, 'Up, 24 h'), h('span', { class: 'c-cert' }, 'Certificate'), h('span', { class: 'c-git' }, 'Code'), h('span')),
-      body, simulated),
-    h('section', { class: 'recent' }, h('div', { class: 'recent-head' }, h('h2', {}, 'Recent activity'), h('a', { href: '#/activity' }, 'See all')), events));
+  const rad = radar((id) => ctx.go(`/app/${id}`));
+  const sceneBox = h('div', { class: 'scene-box' }, rad.el);
+  const sceneWrap = h('div', { class: 'scene-wrap hud-frame' },
+    h('span', { class: 'hud-tag corner tl', dataset: { t: 'live' } }, 'YOUR FLEET'), h('span', { class: 'hud-tag corner tr', dataset: { t: 'ok' } }, 'LIVE VIEW'),
+    sceneBox, h('div', { class: 'scene-cap' }, h('span', {}, 'Ships: your apps'), h('span', {}, 'Further out: slower to answer')));
+  const stage = getStage(); stage.show('box'); stage.pick((id) => ctx.go(`/app/${id}`));
+  sceneBox.append(stage.el); stage.ready.then((ok) => { if (ok) rad.el.remove(); else stage.el.remove(); });
+  const headline = h('h1');
+  const lede = h('p', { class: 'lede' });
+  const strip = h('div', { class: 'stat-strip' });
+  const banner = h('div');
+  const groupsEl = h('div');
+  const ticker = h('div', { class: 'ticker', 'aria-label': 'Recent activity', role: 'marquee' });
+  const el = h('div', {}, banner,
+    h('section', { class: 'hero' }, h('div', {}, h('div', { class: 'hud-eyebrow', 'data-decode': '' }, 'Overview · live'), headline, lede, strip), sceneWrap),
+    ticker, groupsEl);
+  api('/events?limit=14').then((r) => {
+    if (!r.data.length) { ticker.remove(); return; }
+    let prev = ''; const items = r.data.filter((e) => (e.msg === prev ? false : (prev = e.msg, true))).map((e) => h('span', { class: 'it', dataset: { l: e.level } }, h('i'), e.msg, h('time', {}, fmt.ago(e.t))));
+    ticker.append(h('div', { class: 'ticker-track' }, items, items.map((n) => n.cloneNode(true))));
+  }).catch(() => ticker.remove());
+  const rows = new Map();
+  let builtFor = '', built = false;
 
-  api('/events?limit=12').then((r) => {
-    let prev = ''; const items = r.data.filter((e) => (e.msg === prev ? false : (prev = e.msg, true))).slice(0, 6);
-    events.append(...(items.length ? items.map((e) => h('li', { dataset: { l: e.level } }, h('time', { datetime: new Date(e.t).toISOString() }, fmt.ago(e.t)), h('span', {}, e.msg))) : [h('li', {}, h('span', {}, 'Nothing has happened yet. Status changes and deploys will be listed here.'))]));
-  }).catch(() => events.append(h('li', {}, h('span', {}, 'Activity could not be loaded. Reload the page to try again.'))));
-
-  let view = ctx.state.view, shown = '', rows = new Map(), fleet = ctx.fleet;
-  const layout = () => { const lane = list.querySelector('.lane'); if (!lane) return; const w = lane.offsetWidth; svg.style.left = `${lane.offsetLeft}px`; svg.style.width = `${w}px`; drawWater(svg, w, list.offsetHeight); for (const r of rows.values()) r.place(); };
-  const ro = new ResizeObserver(layout); ro.observe(body);
+  function stat(k, v, unit, cls = '') {
+    const num = h('span', {}, String(v));
+    const n = Number(v);
+    if (Number.isFinite(n) && v !== '-') fx.count(num, n, { key: `stat:${k}`, decimals: String(v).includes('.') ? 1 : 0 });
+    return h('div', { class: `stat ${cls}` }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, num, unit && h('small', {}, unit)));
+  }
 
   function update(f) {
-    fleet = f;
-    const live = f.apps.filter((a) => a.hosted); const samples = f.apps.filter((a) => !a.hosted);
-    if (!live.length) view = 'sample'; else if (view === 'sample' && !samples.length) view = 'live';
-    const main = live.length ? live : f.apps;
-    const bad = main.filter((a) => ['down', 'crashing'].includes(a.status)); const part = main.filter((a) => a.status === 'degraded'); const wait = main.filter((a) => a.status === 'unknown');
-    const names = (l) => l.map((a, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', h('a', { href: `#/app/${a.id}` }, a.name)]);
-    clear(notes); if (f.dockerError) notes.append(h('div', { class: 'banner' }, icon('alert'), h('span', {}, `Docker can't be reached: ${f.dockerError}. Check that its socket is mounted.`)));
-    title.textContent = !main.length ? 'No projects yet' : bad.length ? `${bad.length} of ${main.length} projects ${bad.length === 1 ? "isn't" : "aren't"} answering` : part.length ? `${part.length} of ${main.length} projects ${part.length === 1 ? 'is' : 'are'} only partly up` : wait.length ? `Checking ${wait.length} of ${main.length} projects` : `All ${main.length} projects are answering`;
-    clear(lede).append(...(!main.length ? ['Add one from a GitHub repo to start watching it.'] : bad.length || part.length ? [names([...bad, ...part]), bad.length + part.length === 1 ? ' needs a look. Open it to see what changed.' : ' need a look. Open one to see what changed.'].flat(3) : ['Each ship is a project. The further from shore, the longer visitors wait for it.']));
-    const times = main.map((a) => a.ms).filter((v) => v != null).sort((a, b) => a - b); const cert = main.map(certDays).filter((d) => d != null);
-    clear(facts).append(...[['Typical answer', times.length ? fmt.ms(times[Math.floor(times.length / 2)]) : '-'], ['Next certificate renewal', cert.length ? `${Math.min(...cert)} days` : '-'], ['Changes waiting for review', String(f.summary.reviews || 0)]].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
-    const apps = inView(f, view).sort(order);
-    const tabs = [['live', `Live (${live.length})`, live.length], ['sample', `Samples (${samples.length})`, samples.length], ['all', 'All', live.length && samples.length]].filter((t) => t[2]);
-    clear(pick).append(...tabs.map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(view === k), onclick: () => { view = k; ctx.state.view = k; ctx.syncStage(); try { localStorage.setItem('fleet-view', k); } catch { /* private mode */ } update(fleet); } }, label)));
-    simulated.hidden = !apps.some((a) => !a.hosted) || !f.demo;
-    const key = apps.map((a) => a.id).join();
-    if (key !== shown) { shown = key; const old = rows; rows = new Map(apps.map((a) => [a.id, old.get(a.id) || row(a, ctx)])); clear(list).append(...[...rows.values()].map((r) => r.el)); }
-    for (const a of apps) rows.get(a.id).update(a);
-    requestAnimationFrame(layout);
+    const s = f.summary;
+    clear(banner);
+    if (f.demo) { banner.append(h('div', { class: 'banner demo' }, icon('alert'), h('span', {}, f.apps.some((a) => a.hosted) ? 'Live projects are real: uptime, speed, certificates and commits. Apps marked (sample), and CPU, memory and containers, are simulated until DevX Fleet runs on a server.' : 'Demo mode: this is simulated data. Run DevX Fleet on your server to see the real fleet.'))); const dk = schemePicker({ dock: true }); if (dk && !document.querySelector('.schemes.dock')) document.body.append(dk); }
+    if (f.dockerError) banner.append(h('div', { class: 'banner' }, icon('alert'), h('span', {}, `Cannot reach Docker: ${f.dockerError}. Check that the socket is mounted.`)));
+
+    const attention = s.down + s.degraded;
+    clear(headline);
+    if (attention === 0 && s.stopped === 0) headline.append(`All ${s.total} apps `, h('span', { class: 'calm' }, 'are running.'));
+    else if (attention === 0) headline.append(`${s.healthy} running, `, h('span', { class: 'calm' }, `${s.stopped} stopped on purpose.`));
+    else headline.append(`${attention} ${attention === 1 ? 'app needs' : 'apps need'} `, h('span', { class: 'calm' }, 'attention.'));
+    const bad = f.apps.filter((a) => ['down', 'degraded', 'crashing'].includes(a.status));
+    lede.textContent = bad.length ? `${bad.map((a) => a.name).join(', ')} ${bad.length === 1 ? 'is' : 'are'} not fully healthy. Open ${bad.length === 1 ? 'it' : 'one'} to see logs and restart.` : `Checked ${fmt.ago(f.lastTick).replace(' ago', '')} ago across ${s.containers.total} containers. Everything answers on its own domain.`;
+
+    clear(strip).append(
+      stat('Avg response', s.avgMs ?? '-', s.avgMs != null ? 'ms' : '', s.avgMs > 800 ? 'warn' : ''),
+      stat('Containers', `${s.containers.running}`, `/ ${s.containers.total}`, s.containers.running < s.containers.total - s.stopped ? 'warn' : ''),
+      stat('CPU', s.cpu.toFixed(1), '%'),
+      stat('Memory', fmt.bytes(s.mem).split(' ')[0], fmt.bytes(s.mem).split(' ')[1]),
+      stat('TLS renewal', s.nextCertDays ?? '-', s.nextCertDays != null ? 'days' : '', s.nextCertDays != null && s.nextCertDays < 14 ? 'bad' : ''),
+      stat('Updates', f.apps.filter((a) => a.behind > 0).length, '', f.apps.some((a) => a.behind > 0) ? 'warn' : ''),
+      f.host && stat('Disk used', Math.round((f.host.diskUsed / f.host.diskTotal) * 100) || '-', '%', f.host.diskUsed / f.host.diskTotal > 0.85 ? 'bad' : ''),
+    );
+    rad.update(f.apps, ctx.hoverId); stage.fleet(inView(f, 'live'), position);
+
+    const key = f.apps.map((a) => a.id).join();
+    if (key !== builtFor) {
+      builtFor = key; rows.clear(); clear(groupsEl);
+      const groups = [...new Set(f.apps.map((a) => a.group))].sort((a, b) => (GROUP_ORDER.indexOf(a) + 99) % 99 - (GROUP_ORDER.indexOf(b) + 99) % 99);
+      for (const g of groups) {
+        const list = h('div', { class: 'vessels' });
+        for (const a of f.apps.filter((x) => x.group === g)) { const v = vessel(a, ctx); rows.set(a.id, v); list.append(v.el); }
+        groupsEl.append(h('section', { class: 'group' }, h('h2', {}, g, h('span', { class: 'count' }, `${f.apps.filter((x) => x.group === g).length}`)), list));
+      }
+    }
+    for (const a of f.apps) rows.get(a.id)?.update(a, false);
+    if (key !== builtFor || !built) { built = true; queueMicrotask(() => window.dispatchEvent(new Event('dc:content'))); }
   }
   update(ctx.fleet);
-  return { el, update, title: 'Fleet', destroy() { ro.disconnect(); unhover(); } };
+  // hovering a row highlights its blip
+  groupsEl.addEventListener('pointerover', (e) => { const r = e.target.closest?.('.vessel'); if (r) { rad.hover(r.dataset.id, true); stage.hover(r.dataset.id); } });
+  groupsEl.addEventListener('pointerleave', () => { rad.hover('', false); stage.hover(null); });
+  return { el, update, title: 'Fleet', destroy() { stage.hover(null); stage.el.remove(); } };
 }
