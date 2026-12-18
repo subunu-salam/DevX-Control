@@ -1,6 +1,6 @@
 # Orbit
 
-Orbit is a set of optional tools on DevX Control. Each one has a per-app switch in **Automation**. The switch is **off** until you turn it on. Off means the feature will not scan, fetch, draft or notify.
+Orbit is a set of optional tools on DevX Fleet. Each one has a per-app switch in **Automation**. The switch is **off** until you turn it on. Off means the feature will not scan, fetch, draft or notify.
 
 Nothing in Orbit pushes, merges, changes DNS or edits production data by itself. A change that should land in an app becomes a Change Report in Reviews (the existing Autopilot task). The only auto-apply is the design-debt stylesheet, and only if you add `debt` to that app's auto-apply list. Undo is one click on the Design debt page and deletes `devx-debt.css`.
 

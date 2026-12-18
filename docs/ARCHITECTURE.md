@@ -2,7 +2,7 @@
 
 **Product:** DevX Infrastructure OS (DevXInfra)  
 **Primary client:** Native iOS (iPhone + adaptive iPad), Swift 6 / SwiftUI  
-**Repo context:** This repository today hosts **DevX Control** — a Node 20+ zero-dependency fleet console (`server.js`, `lib/*`, web UI under `public/`). The iOS app is a **new first-class client** that reuses and extends that control plane; it does **not** replace the web dashboard.
+**Repo context:** This repository today hosts **DevX Fleet** — a Node 20+ zero-dependency fleet console (`server.js`, `lib/*`, web UI under `public/`). The iOS app is a **new first-class client** that reuses and extends that control plane; it does **not** replace the web dashboard.
 
 **Environment note (DX-2):** Planning and scaffolding run on Linux Cloud Agent hosts. There is **no Xcode / `swift` / `xcodebuild`** in this environment. Native compile and Simulator verification require macOS + Xcode. Do not claim an iOS build succeeded without running it.
 
@@ -39,7 +39,7 @@
      ┌────────┴────────┐
      ▼                 ▼
 ┌──────────────┐  ┌────────────────────────────┐
-│ Tailscale    │  │ DevX Control / Management  │
+│ Tailscale    │  │ DevX Fleet / Management  │
 │ (tailnet)    │  │ Backend (extend server.js) │
 │ devices, DNS │  │ session/auth, fleet, DNS,  │
 │ IPs, status  │  │ vault patterns, AI tools,  │
@@ -146,7 +146,7 @@ Design reference alignment: near-black Command Center with neon wireframe topolo
 
 ## 6. Backend evolution (non-destructive)
 
-Extend DevX Control rather than forking:
+Extend DevX Fleet rather than forking:
 
 1. **`/api/v1/infra/*`** — Tailscale proxy (scoped token server-side), device registry join, agent heartbeats, metrics snapshots, website candidates, publish pipelines.
 2. Keep existing `/fleet`, `/containers`, `/dns`, `/connections`, Jarvis routes for the **Control host itself**.

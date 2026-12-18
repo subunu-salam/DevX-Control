@@ -68,7 +68,7 @@ export function onboardPage(ctx) {
     run();
     return h('div', { class: 'cols eq' },
       h('section', { class: 'panel hud' }, head(`Reading ${S.repo}`, tag('live', S.branch || 'default branch')), h('div', { class: 'ob-pad' }, box)),
-      h('section', { class: 'panel hud' }, head('What happens next'), h('div', { class: 'ob-pad stack' }, h('p', { class: 'muted' }, 'DevX Control reads the README, compose file, env example and tests, then proposes a setup. Nothing is started yet.'),
+      h('section', { class: 'panel hud' }, head('What happens next'), h('div', { class: 'ob-pad stack' }, h('p', { class: 'muted' }, 'DevX Fleet reads the README, compose file, env example and tests, then proposes a setup. Nothing is started yet.'),
         h('ul', { class: 'check' }, ['Clone to the server (shallow)', 'Write the .env you approve', 'Build and start with docker compose', 'Add a Caddy route and certificate for your domain', 'Register the project so it is monitored and backed up', 'Queue a first Autopilot scan']), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => goto(0) }, 'Back'), h('span', { class: 'grow' }), next))));
   }
 
@@ -120,5 +120,5 @@ export function onboardPage(ctx) {
 
   function draw() { es?.close(); paintSteps(); clear(body).append([connect, scan, configure, deploy, live][S.step]()); window.dispatchEvent(new Event('dc:content')); }
   draw();
-  return { el: h('div', { class: 'stack' }, h('header', { class: 'page-head' }, h('div', {}, h('div', { class: 'hud-eyebrow' }, 'GitHub to production'), h('h1', {}, 'Onboard a repository'), h('p', { class: 'lede' }, 'Pick a repo. DevX Control clones it, runs it with docker compose, adds a route, and starts monitoring it.'))), stepper, body), title: 'Onboard', destroy() { es?.close(); } };
+  return { el: h('div', { class: 'stack' }, h('header', { class: 'page-head' }, h('div', {}, h('div', { class: 'hud-eyebrow' }, 'GitHub to production'), h('h1', {}, 'Onboard a repository'), h('p', { class: 'lede' }, 'Pick a repo. DevX Fleet clones it, runs it with docker compose, adds a route, and starts monitoring it.'))), stepper, body), title: 'Onboard', destroy() { es?.close(); } };
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Upgrade the running DevX Control to this version and move it to a new domain.
+# Upgrade the running DevX Fleet to this version and move it to a new domain.
 # Usage:  bash upgrade.sh <new-domain> [path-to-devx-control.tar.gz]
 # Example: bash upgrade.sh devxpert.shop ~/devx-control.tar.gz
 # Keeps: .env, apps.json, users, passwords, 2FA, vault (Docker volume). Backs up the old folder and Caddyfile first.

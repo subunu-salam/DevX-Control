@@ -10,7 +10,7 @@ import { cleanHosted } from '../lib/hosted.js';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = process.env;
 env.DEMO = '1';
-env.DATA_DIR ||= '/tmp/devx-control';
+env.DATA_DIR ||= '/tmp/devx-fleet';
 env.APPS_DIR ||= '/tmp/devx-apps';
 env.APPS_JSON ||= path.join(root, 'apps.demo.json');
 env.AUTO_BACKUP ||= '0';
@@ -167,6 +167,6 @@ export default async function handler(req, res) {
     cur.app.handle(req, res);
   } catch (e) {
     console.error('startup failed:', e.message);
-    res.statusCode = 503; res.setHeader('Content-Type', 'text/plain'); res.end('DevX Control is not configured yet. Check the deployment logs.');
+    res.statusCode = 503; res.setHeader('Content-Type', 'text/plain'); res.end('DevX Fleet is not configured yet. Check the deployment logs.');
   }
 }

@@ -2,5 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci --prefix vercel --no-audit --no-fund",
-  "buildCommand": "node scripts/vercel-build.mjs"
+  "buildCommand": "node scripts/vercel-build.mjs",
+  "ignoreCommand": "test \"$VERCEL_PROJECT_ID\" = prj_OdqmC1zlS9eKUb23L2xmhQ1SX520"
 }

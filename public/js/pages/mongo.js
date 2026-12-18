@@ -78,7 +78,7 @@ export async function chooseMongo(app, info = {}) {
         hasData && h('div', { class: 'stack', style: { gap: '6px' } },
           h('label', { class: 'switch', for: 'mg-copy' }, copy, h('span', { class: 'sw' }), h('span', {}, local?.tables?.length ? `Copy the current data (${local.tables.length} table${local.tables.length === 1 ? '' : 's'}) into it` : 'Copy the current data into it')),
           h('label', { class: 'switch', for: 'mg-repl' }, repl, h('span', { class: 'sw' }), h('span', {}, 'Replace collections that already exist there'))),
-        h('p', { class: 'muted small' }, 'The old database is not removed. After the update, DevX Control checks the app and the copied data, and only then lets you remove it.'));
+        h('p', { class: 'muted small' }, 'The old database is not removed. After the update, DevX Fleet checks the app and the copied data, and only then lets you remove it.'));
       loadDbs();
     }
     dlg.append(h('h2', {}, `Choose a MongoDB for ${app.name}`), body, h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: () => done(false) }, 'Cancel'), ov.clusters.length ? keepBtn : null, ov.clusters.length ? useBtn : null));
@@ -212,7 +212,7 @@ function linkBox({ st, apps, onChanged }) {
       return;
     }
     const tables = ov.local?.tables?.length;
-    out.append(h('p', { class: 'muted small' }, ov.local ? `${app.name} has its own ${ov.local.kind} database${tables ? ` with ${tables} table${tables === 1 ? '' : 's'}` : ''}. Import copies it into ${st.db}.` : `${app.name} has no local database DevX Control can read.`),
+    out.append(h('p', { class: 'muted small' }, ov.local ? `${app.name} has its own ${ov.local.kind} database${tables ? ` with ${tables} table${tables === 1 ? '' : 's'}` : ''}. Import copies it into ${st.db}.` : `${app.name} has no local database DevX Fleet can read.`),
       h('label', { class: 'switch', for: 'lk-repl' }, repl, h('span', { class: 'sw' }), h('span', {}, 'Replace collections that already exist')),
       actionBtn({ ic: 'upload', label: 'Import', cls: 'primary', onClick: async () => {
         try { await api(`/apps/${id}/mongo/link`, { method: 'POST', body: { cluster: st.cid, database: st.db, copy: true, replace: repl.checked } }); } catch (e) { toast(e.message, 'bad'); return; }
@@ -236,7 +236,7 @@ const preview = (d) => { const { _id, ...rest } = d; const s = JSON.stringify(re
 const parseJson = (t, what) => { try { const v = JSON.parse(t || '{}'); return v; } catch { throw new Error(`${what} is not valid JSON.`); } };
 
 export function databasesPage(ctx) {
-  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Databases' }]);
+  ctx.crumbs([{ label: 'Projects', href: '#/' }, { label: 'Databases' }]);
   const st = { cid: sessionStorage.getItem('dc-mg-c') || '', db: '', coll: '', skip: 0, limit: 25, total: 0, docs: [], filter: '{}', sort: '{"_id":1}' };
   const side = h('aside', { class: 'panel mg-side' });
   const main = h('section', { class: 'panel mg-main' });

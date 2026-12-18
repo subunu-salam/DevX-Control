@@ -1,4 +1,10 @@
-# DevX Control
+# DevX Fleet
+
+DevX Fleet is its own setup, separate from DevX Control: own branch (`fleet`), own Vercel project, own keys, own private storage and own users. Nothing you change in one shows up in the other.
+
+**Keys.** `.env.example` lists every setting with dummy values. `npm run keys` makes a private `.env` from it with new random keys. Never commit that file: this repo is public. On Vercel the same names go under Settings, Environment Variables.
+
+**Look.** `public/css/fleet.css` holds the colours, type and shapes. `public/js/nav.js` is the navigation and `public/js/pages/fleet.js` the home page.
 
 One dashboard for every DevX app: live status, start/stop/restart, logs, database browser and editor, GitHub updates with optional auto-pull, encrypted credential vault, backups, TLS/DNS checks and alerts.
 
@@ -6,7 +12,7 @@ One dashboard for every DevX app: live status, start/stop/restart, logs, databas
 
 ## Install (any OS)
 
-DevX Control has no npm dependencies. It needs **Node 20+** and, to manage containers, **Docker** (Docker Desktop on Windows and macOS).
+DevX Fleet has no npm dependencies. It needs **Node 20+** and, to manage containers, **Docker** (Docker Desktop on Windows and macOS).
 
 | System | Command |
 |---|---|

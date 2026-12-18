@@ -1,5 +1,5 @@
 openapi: 3.1.0
-info: { title: DevX Control API, version: 1.0.0, description: Fleet console for the DevX VPS. Errors use RFC 7807 application/problem+json. }
+info: { title: DevX Fleet API, version: 1.0.0, description: Fleet console for the DevX VPS. Errors use RFC 7807 application/problem+json. }
 servers: [{ url: /api/v1 }]
 security: [{ session: [] }]
 components:

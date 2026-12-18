@@ -5,7 +5,7 @@ import { api } from '../api.js';
 const tag = (t, text) => h('span', { class: 'hud-tag', dataset: { t } }, text);
 
 export function usersPage(ctx) {
-  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Users' }]);
+  ctx.crumbs([{ label: 'Projects', href: '#/' }, { label: 'Users' }]);
   const host = h('div', { class: 'stack' });
 
   function shown(title, name, password) {

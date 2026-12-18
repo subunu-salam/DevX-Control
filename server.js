@@ -1,4 +1,4 @@
-// DevX Control - fleet console for the DevX VPS. API is versioned under /api/v1 and documented in openapi.yaml.
+// DevX Fleet - fleet console for the DevX VPS. API is versioned under /api/v1 and documented in openapi.yaml.
 import './lib/loadenv.js';
 import express from './lib/mini.js';
 import os from 'node:os';
@@ -75,7 +75,7 @@ async function notify(text) {
   const jobs = [];
   if (env.ALERT_WEBHOOK) jobs.push(fetch(env.ALERT_WEBHOOK, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, content: text }), signal: AbortSignal.timeout(8000) }));
   if (env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT)
-    jobs.push(fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `DevX Control: ${text}` }), signal: AbortSignal.timeout(8000) }));
+    jobs.push(fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `DevX Fleet: ${text}` }), signal: AbortSignal.timeout(8000) }));
   await Promise.allSettled(jobs);
 }
 
@@ -294,7 +294,7 @@ api.post('/assistant/chat', wrap(async (req, res) => {
   const request = messages.at(-1).content;
   const asksEdit = /\b(add|create|change|update|fix|edit|implement|build|redesign|remove|improve|design|make|rewrite|refactor)\b/i.test(request);
   const canApproveEdit = asksEdit && req.user.role === 'admin' && !!targetApp && targetApp.id !== 'devx-control' && (!targetApp.repo || github.canWrite());
-  const context = { role: 'system', content: `Live DevX Control context snapshot (read-only, may be stale by the time you answer):\nSigned-in user: ${req.user.name} (${req.user.role}). Current screen: ${page}. Selected app: ${targetApp ? JSON.stringify({ id: targetApp.id, name: targetApp.name, stack: targetApp.stack, repo: targetApp.repo, url: targetApp.urls[0]?.url, database: targetApp.db?.type || 'none' }) : 'none'}.\nVisible apps and health: ${JSON.stringify(apps)}\nRecent visible activity: ${JSON.stringify(events)}\nYou are the implementation assistant for the selected application. For read-only questions, answer directly. For a requested app change, never say that you cannot make edits: explain a concrete scope, affected app, backup, validation, deployment and rollback in your reply, then ask for one explicit approval. The UI will show an “Approve & implement” control only when an admin is on an eligible app. No changes happen until that control is pressed. After approval, GitHub-linked apps use Autopilot; local apps without a GitHub repo use an isolated source copy and deploy only after the build and health check pass. Both flows back up source and local databases first, preserve the existing Caddy route, and treat this as the only approval. If checks fail, the candidate is not left live. For an app outside the admin's scope or a request to edit DevX Control itself, state that limitation and do not promise an approval control. Never claim changes before they are complete; never edit DevX Control through this assistant.` };
+  const context = { role: 'system', content: `Live DevX Fleet context snapshot (read-only, may be stale by the time you answer):\nSigned-in user: ${req.user.name} (${req.user.role}). Current screen: ${page}. Selected app: ${targetApp ? JSON.stringify({ id: targetApp.id, name: targetApp.name, stack: targetApp.stack, repo: targetApp.repo, url: targetApp.urls[0]?.url, database: targetApp.db?.type || 'none' }) : 'none'}.\nVisible apps and health: ${JSON.stringify(apps)}\nRecent visible activity: ${JSON.stringify(events)}\nYou are the implementation assistant for the selected application. For read-only questions, answer directly. For a requested app change, never say that you cannot make edits: explain a concrete scope, affected app, backup, validation, deployment and rollback in your reply, then ask for one explicit approval. The UI will show an “Approve & implement” control only when an admin is on an eligible app. No changes happen until that control is pressed. After approval, GitHub-linked apps use Autopilot; local apps without a GitHub repo use an isolated source copy and deploy only after the build and health check pass. Both flows back up source and local databases first, preserve the existing Caddy route, and treat this as the only approval. If checks fail, the candidate is not left live. For an app outside the admin's scope or a request to edit DevX Fleet itself, state that limitation and do not promise an approval control. Never claim changes before they are complete; never edit DevX Fleet through this assistant.` };
   let answer;
   try { answer = await llm.chat([context, ...messages], { maxTokens: 1600, temperature: 0.25, timeout: 120000 }); }
   catch (e) {
@@ -659,8 +659,8 @@ api.post('/apps/:id/look/apply', async (req, res) => {
     if (b.accent && !dna) kit = kitLib.withAccent(kit, String(b.accent));
     const css = dna ? dnaBundle.css : kitLib.buildKitCss(kit); if (css.length > 120000) return badRequest(res, 'That look is too large.');
     const explain = `Applied the ${kit.name} UI kit (${how}) to the whole project with devx-theme.css and devx-theme.js, linked last in every page.`;
-    const assets = [{ name: 'devx-theme.css', content: `/* ${kit.name}: ${kit.blurb || kit.family} - generated by DevX Control */\n${css}` }];
-    assets.push({ name: 'devx-theme.js', content: `/* ${kit.name} role detector and motion - generated by DevX Control */\n${dna ? dnaBundle.roles + '\n' + dnaBundle.js : kitLib.kitRolesJs(kit)}` });
+    const assets = [{ name: 'devx-theme.css', content: `/* ${kit.name}: ${kit.blurb || kit.family} - generated by DevX Fleet */\n${css}` }];
+    assets.push({ name: 'devx-theme.js', content: `/* ${kit.name} role detector and motion - generated by DevX Fleet */\n${dna ? dnaBundle.roles + '\n' + dnaBundle.js : kitLib.kitRolesJs(kit)}` });
     const rebuild = b.depth === 'rebuild';
     const spec = rebuild ? kitRebuildSpec(kit, css, dna ? dnaLib.dnaDescribe(dna) : '') : '';
     const run = sim(a) ? { id: 'demo-run' } : await autopilot.task(a.id, rebuild ? `Redesign the whole project in the "${kit.name}" UI kit` : `Apply the "${kit.name}" look to the whole project`, rebuild ? 'Rewrites the components so they are built like the kit, and adds the kit stylesheet and script as a safety net.' : 'Adds a stylesheet and a small script linked last in every page. No layout, text or behaviour changes.', spec, { assets, explain, report: { title: `Apply the "${kit.name}" look`, summary: explain, cause: 'You chose a new look for the project.', frontend: ['Colours, fonts, buttons, forms, tables, cards and navigation follow the new kit on every page.'], backend: ['No change.'], risk: 'low' } });
@@ -705,7 +705,7 @@ api.post('/apps/:id/design/apply', async (req, res) => {
   for (const c of comps) if (typeof c?.css !== 'string' || typeof c?.html !== 'string' || c.css.length > 60000 || c.html.length > 60000) return badRequest(res, 'A component in the request is malformed.');
   const count = code.count + comps.length; if (!count) return badRequest(res, 'There is nothing to apply yet.');
   const css = [code.css, ...comps.map((c) => c.css)].filter(Boolean).join('\n\n');
-  const det = { assets: css ? [{ name: 'devx-edits.css', content: `/* visual edits - generated by DevX Control */\n${css}\n` }] : [], replacements: comps.filter((c) => c.from && c.from.length >= 8).map((c) => ({ from: String(c.from).slice(0, 20000), to: c.html })), explain: `${count} visual change${count === 1 ? '' : 's'} applied with devx-edits.css${comps.length ? ' and section replacements' : ''}.`,
+  const det = { assets: css ? [{ name: 'devx-edits.css', content: `/* visual edits - generated by DevX Fleet */\n${css}\n` }] : [], replacements: comps.filter((c) => c.from && c.from.length >= 8).map((c) => ({ from: String(c.from).slice(0, 20000), to: c.html })), explain: `${count} visual change${count === 1 ? '' : 's'} applied with devx-edits.css${comps.length ? ' and section replacements' : ''}.`,
     report: { title: `Apply ${count} visual change${count === 1 ? '' : 's'}`, summary: 'Changes you made in the visual editor, applied exactly as previewed.', cause: 'You edited the look in the visual editor.', frontend: ['The edited elements look like they did in the preview.'], backend: ['No change.'], risk: 'low' } };
   if (code.textChanges.length) { if (!llm.configured()) { if (!det.assets.length && !det.replacements.length) return conflict(res, 'Changing text in the source needs an AI model (Connections). Style changes do not.'); det.explain += ' Text changes were left out because no AI model is connected.'; } else { det.textNote = code.textChanges.map((t) => `${t.selector}: "${t.before}" -> "${t.after}"`).join('\n'); } }
   try {
@@ -983,7 +983,7 @@ api.post('/host/prune-images', async (req, res) => {
   res.json({ ok: r.ok, output: (r.out + r.err).slice(-600) });
 });
 api.post('/host/test-alert', async (req, res) => {
-  await notify('Test alert from DevX Control');
+  await notify('Test alert from DevX Fleet');
   res.json({ sent: !!(env.ALERT_WEBHOOK || (env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT)) });
 });
 
@@ -1672,7 +1672,7 @@ const giftTimer = setInterval(() => {
 const stop = () => { monitor.stop(); autopilot.stop(); gitx.stop(); clearInterval(giftTimer); };
 // On Vercel, vercel/index.js passes requests in and the platform owns the socket and the process.
 if (!env.VERCEL) {
-  const server = app.listen(PORT, () => console.log(`DevX Control on :${PORT}${DEMO ? ' (DEMO MODE)' : ''}`));
+  const server = app.listen(PORT, () => console.log(`DevX Fleet on :${PORT}${DEMO ? ' (DEMO MODE)' : ''}`));
   const shutdown = () => { stop(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
   process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
 }

@@ -1,4 +1,4 @@
-# Jarvis — voice AI operator for DevX Control
+# Jarvis — voice AI operator for DevX Fleet
 
 Status: **Phase 1 complete — voice chosen. Phase 2 (tool registry + confirmation) starting.**
 
@@ -7,11 +7,11 @@ It is the TTS sidecar default (`JARVIS_VOICE=bm_george`, `JARVIS_FX=jarvis`); ca
 override per request or pass `fx:"none"` for dry audio. Arabic = Piper `ar_JO-kareem`.
 **Latency tuning (my default, reversible):** STT drops to `base.en` and sidecars get more CPU
 to approach a snappy feel; owner can revert to `small` for max accuracy. To be confirmed in Phase 7.
-Branch: `feature/jarvis`. Nothing deployed to production. The live DevX Control,
+Branch: `feature/jarvis`. Nothing deployed to production. The live DevX Fleet,
 Caddy, DNS and other apps are untouched.
 
 ## What Jarvis is
-A voice-first operator for the DevX Control fleet: a separate page (planned
+A voice-first operator for the DevX Fleet fleet: a separate page (planned
 `jarvis.<domain>`, host-matched so the dashboard is untouched) with a living orb and
 one talk control. It answers questions about the fleet, summarises and (with
 confirmation) approves/rejects reviews, turns spoken requests into Autopilot/Studio

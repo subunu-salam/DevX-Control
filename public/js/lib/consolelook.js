@@ -1,10 +1,10 @@
-// Console look for DevX Control itself (not the apps it manages).
+// Console look for DevX Fleet itself (not the apps it manages).
 // Pure data + CSS builder: no DOM, so the browser skin and the tests share it.
 // Color shifts only the violet family already in the stylesheets. Status colors stay put.
 // Kit and axis CSS uses fixed tokens only — never raw user strings.
 
 export const SCHEMES = {
-  violet: { label: 'Violet', hue: null, dot: '#b69cff' },
+  violet: { label: 'Chart blue', hue: null, dot: '#0b4f7a' },
   iris: { label: 'Iris', hue: 255, dot: '#a78bfa' },
   grape: { label: 'Grape', hue: 282, dot: '#a855f7' },
   purple: { label: 'Purple', hue: 275, dot: '#c084fc' },
@@ -32,7 +32,7 @@ export const SCHEMES = {
 
 // One-click console themes: a color plus a component kit. Fine-tuning stays available after.
 export const CONSOLE_THEMES = [
-  { id: 'orbital', label: 'Orbital', note: 'Violet glass', scheme: 'violet', kit: 'orbital' },
+  { id: 'orbital', label: 'Chart', note: 'Blue on white, as shipped', scheme: 'violet', kit: 'orbital' },
   { id: 'midnight', label: 'Midnight', note: 'Indigo, flat', scheme: 'indigo', kit: 'minimal' },
   { id: 'aurora', label: 'Aurora', note: 'Cyan frost', scheme: 'cyan', kit: 'glass' },
   { id: 'signal', label: 'Signal', note: 'Green glow', scheme: 'green', kit: 'neon' },
@@ -48,7 +48,7 @@ export const CONSOLE_THEMES = [
 
 // Component kits restyle buttons, fields, cards and type. They do not change app projects.
 export const KITS = {
-  orbital: { label: 'Orbital', note: 'Glass console, as shipped', radius: 'round', density: 'cozy', font: 'orbital', glass: 'full' },
+  orbital: { label: 'Chart', note: 'Plain surfaces, as shipped', radius: 'round', density: 'cozy', font: 'orbital', glass: 'full' },
   minimal: { label: 'Minimal', note: 'Flat surfaces, no glow', radius: 'sharp', density: 'compact', font: 'clean', glass: 'off' },
   soft: { label: 'Soft', note: 'Round corners and a soft shadow', radius: 'soft', density: 'roomy', font: 'orbital', glass: 'soft' },
   glass: { label: 'Glass', note: 'Frosted panels, stronger blur', radius: 'soft', density: 'cozy', font: 'orbital', glass: 'full' },
@@ -61,7 +61,7 @@ export const KITS = {
 export const AXES = {
   radius: { sharp: 'Sharp', round: 'Round', soft: 'Soft', pill: 'Pill' },
   density: { compact: 'Compact', cozy: 'Cozy', roomy: 'Roomy' },
-  font: { orbital: 'Orbital', clean: 'Clean', mono: 'Mono', serif: 'Serif' },
+  font: { orbital: 'Default', clean: 'Clean', mono: 'Mono', serif: 'Serif' },
   glass: { off: 'Solid', soft: 'Soft', full: 'Glass' },
 };
 

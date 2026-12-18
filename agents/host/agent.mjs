@@ -22,7 +22,7 @@ const STATE = process.env.AGENT_STATE || './agent-state.json';
 const INTERVAL = Math.max(15, Number(process.env.HEARTBEAT_SEC || 30)) * 1000;
 
 if (!CONTROL) {
-  console.error('Set CONTROL_URL to your DevX Control base URL.');
+  console.error('Set CONTROL_URL to your DevX Fleet base URL.');
   process.exit(1);
 }
 

@@ -27,4 +27,4 @@ fs.writeFileSync(envFile, [
   ''
 ].join('\n'), { mode: 0o600 });
 
-console.log(`\nDevX Control is set up.\n  Open:      http://localhost:${arg('port', '3000')}\n  User:      ${user}\n  Password:  ${password}   (first-time only; change it on the Account page)\n\nStart it with:  npm start\nDocker must be installed and running for it to manage containers.\n`);
+console.log(`\nDevX Fleet is set up.\n  Open:      http://localhost:${arg('port', '3000')}\n  User:      ${user}\n  Password:  ${password}   (first-time only; change it on the Account page)\n\nStart it with:  npm start\nDocker must be installed and running for it to manage containers.\n`);

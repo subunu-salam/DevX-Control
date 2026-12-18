@@ -44,7 +44,7 @@ test('a clean change is merged automatically and the branch is tidied up', async
   const open = t.calls.find((c) => c.u === '/pulls'); assert.equal(open.body.draft, false); assert.equal(open.body.base, 'main');
   const merge = t.calls.find((c) => c.u === '/pulls/5/merge'); assert.equal(merge.m, 'PUT'); assert.equal(merge.body.merge_method, 'squash');
   assert.ok(t.calls.some((c) => c.m === 'DELETE' && /\/git\/refs\/heads\/devx\/mongodb-shop/.test(c.u)));
-  assert.equal(t.checks.length, 1, 'DevX Control looks at GitHub again straight after merging');
+  assert.equal(t.checks.length, 1, 'DevX Fleet looks at GitHub again straight after merging');
   assert.ok(t.r.branches().some((b) => b.startsWith('devx/mongodb-shop')), 'the branch really was pushed');
   assert.equal(t.store.get('app').pr.merged, true);
 });

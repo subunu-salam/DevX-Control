@@ -153,7 +153,10 @@ function trap(root, onEsc) {
 export function modal(content, { onClose } = {}) {
   lastFocus = document.activeElement;
   const scrim = h('div', { class: 'scrim' });
-  const close = (v) => { scrim.remove(); lastFocus?.focus?.(); onClose?.(v); };
+  // a dialog that redraws itself can drop the focus to the page; Escape still closes the one on top
+  const esc = (e) => { if (e.key === 'Escape' && !scrim.contains(document.activeElement) && [...document.querySelectorAll('.scrim')].at(-1) === scrim) { e.preventDefault(); close(); } };
+  document.addEventListener('keydown', esc);
+  const close = (v) => { document.removeEventListener('keydown', esc); scrim.remove(); lastFocus?.focus?.(); onClose?.(v); };
   scrim.addEventListener('mousedown', (e) => { if (e.target === scrim) close(); });
   scrim.append(content);
   document.body.append(scrim);

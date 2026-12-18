@@ -2,7 +2,7 @@
 
 This document defines contracts between:
 
-1. **DevXInfra iOS** ↔ **DevX Control management backend**
+1. **DevXInfra iOS** ↔ **DevX Fleet management backend**
 2. **Management backend** ↔ **DevX Host Agent**
 3. **Management backend** ↔ **Tailscale / Cloudflare / GoDaddy / LLM** (server-side)
 

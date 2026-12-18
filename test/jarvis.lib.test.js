@@ -30,7 +30,7 @@ test('BM25 ranks the relevant doc first and returns a sourced snippet', () => {
 });
 
 test('fleetDocs builds searchable docs from registry', () => {
-  const docs = fleetDocs({ registry: { apps: [{ id: 'aquaos', name: 'AquaOS', tagline: 'water delivery', stack: 'Node', urls: [], containers: ['aquaos'] }] }, readme: 'DevX Control manages apps.' });
+  const docs = fleetDocs({ registry: { apps: [{ id: 'aquaos', name: 'AquaOS', tagline: 'water delivery', stack: 'Node', urls: [], containers: ['aquaos'] }] }, readme: 'DevX Fleet manages apps.' });
   const idx = buildIndex(docs);
   assert.equal(idx.search('water delivery app', 3)[0].id, 'app:aquaos');
 });

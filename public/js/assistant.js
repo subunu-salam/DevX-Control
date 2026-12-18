@@ -72,7 +72,7 @@ export function mountAssistant() {
     if (data.length < 2) { bubble('assistant', 'There is not an earlier saved deployment for this app yet. Successful redeploys are now being recorded for rollback.'); return true; }
     const target = data[1];
     const started = await api(`/apps/${appId}/rollback`, { method: 'POST', body: { deploymentId: target.id } });
-    const row = bubble('assistant', `Rolling ${target.label} back into service. DevX Control is backing up the current source and local database first.`);
+    const row = bubble('assistant', `Rolling ${target.label} back into service. DevX Fleet is backing up the current source and local database first.`);
     const sub = stream(`/jobs/${started.job}/stream`, {
       done: async ({ code }) => {
         sub.close(); streams.delete(sub);
@@ -81,7 +81,7 @@ export function mountAssistant() {
           const out = row.querySelector('.dc-ai-bubble');
           if (code === 0 && app.status === 'healthy') { out.textContent = `Done. ${app.name} is back on the previous saved deployment and passed its health check. Open:`; if (app.checks?.[0]?.url) out.append(document.createTextNode(' '), h('a', { href: app.checks[0].url, target: '_blank', rel: 'noopener noreferrer' }, app.checks[0].url)); }
           else out.textContent = `The rollback did not finish with a healthy app (status: ${app.status || 'unknown'}). Check the app logs and the rollback job before trying again.`;
-        } catch { row.querySelector('.dc-ai-bubble').textContent = `Rollback finished with exit ${code}; check the app health in DevX Control.`; }
+        } catch { row.querySelector('.dc-ai-bubble').textContent = `Rollback finished with exit ${code}; check the app health in DevX Fleet.`; }
       },
       error: () => {},
     });

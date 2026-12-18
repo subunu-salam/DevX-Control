@@ -330,7 +330,7 @@ export function visualEditor({ id, isAdmin, canApply }) {
   frameEl(); paintPanel(); paintSummary();
   root.append(
     h('div', { class: 've-bar' }, modeBtns, pageSel, pathIn, h('button', { class: 'btn', onclick: () => open(pathIn.value) }, 'Go'), h('button', { class: 'btn', title: 'Reload this page', onclick: reload }, icon('refresh', 15)), dev),
-    h('p', { class: 'muted small' }, 'Browse like a visitor: every link works. Click Select to pick something and edit it. Nothing is saved to your site until you send it to Autopilot and approve the review.'),
+    h('p', { class: 'muted small' }, 'Browse uses the real site: links work, and a form you submit is really sent. Click Select to pick something and edit it. Nothing is saved to your site until you send it to Autopilot and approve the review.'),
     summary, h('div', { class: 've-grid' }, stage, panel));
   api(`/apps/${id}/pages`).then((r) => { pages = r.pages || ['/']; paintPages(); }).catch(() => {});
   open('/');

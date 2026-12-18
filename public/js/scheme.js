@@ -1,14 +1,9 @@
-// Applies the console look as early as possible: color shift, component kit, fine tuning.
-// Persists in localStorage. Does not touch the apps DevX Control manages.
-import { SCHEMES, KITS, AXES, CONSOLE_THEMES, normalizeSkin, schemeSpec, buildConsoleCss, recolorCss, activeTheme } from './lib/consolelook.js';
+// Applies the console look as early as possible: accent color, component kit, fine tuning.
+// Persists in localStorage. Does not touch the apps DevX Fleet manages.
+import { SCHEMES, KITS, AXES, CONSOLE_THEMES, normalizeSkin, schemeSpec, buildConsoleCss, activeTheme } from './lib/consolelook.js';
 
-const FILES = ['app', 'fx', 'glass', 'v2', 'space'];
 const KEY = 'dc-look';
-let sources = null;
-const cache = {};
-let gen = 0;
 
-const load = () => sources || (sources = Promise.all(FILES.map((f) => fetch(`/css/${f}.css`).then((r) => r.text()))).then((a) => a.join('\n')));
 
 function read() {
   try {
@@ -39,22 +34,17 @@ function paintKit(skin) {
   el.textContent = css;
   document.head.append(el);
 }
-async function paintScheme(skin) {
-  const mine = ++gen;
+function paintScheme(skin) {
   const spec = schemeSpec(skin);
   document.documentElement.dataset.scheme = spec.id;
   document.documentElement.dataset.kit = skin.kit;
   let el = document.getElementById('dc-scheme');
-  if (spec.hue == null) { el?.remove(); document.documentElement.style.removeProperty('--scene-hue'); return; }
-  try {
-    const key = String(Math.round(spec.hue));
-    if (!cache[key]) cache[key] = recolorCss(await load(), spec.hue);
-    if (mine !== gen) return;
-    if (!el) { el = document.createElement('style'); el.id = 'dc-scheme'; document.head.append(el); }
-    el.textContent = `${cache[key]}\n.scene-canvas{filter:hue-rotate(${Math.round(spec.hue - 265)}deg)}`;
-    const kit = document.getElementById('dc-kit');
-    if (kit) document.head.append(kit);
-  } catch { /* shipped colors stay if a stylesheet cannot be read */ }
+  if (spec.hue == null) { el?.remove(); return; }
+  if (!el) { el = document.createElement('style'); el.id = 'dc-scheme'; document.head.append(el); }
+  const t = Math.round(spec.hue);
+  el.textContent = `:root[data-theme="light"]{--accent:hsl(${t} 72% 31%);--accent-soft:hsl(${t} 60% 40% / .12)}:root[data-theme="dark"]{--accent:hsl(${t} 82% 74%);--accent-soft:hsl(${t} 80% 70% / .16)}`;
+  const kit = document.getElementById('dc-kit');
+  if (kit) document.head.append(kit);
 }
 function apply(skin) {
   const s = normalizeSkin(skin);
@@ -93,5 +83,5 @@ const reset = () => {
   return apply(skin);
 };
 
-window.dcScheme = { SCHEMES, KITS, AXES, CONSOLE_THEMES, FILES, get, set, getSkin, setSkin, applyTheme, reset, recolor: recolorCss, activeTheme: () => activeTheme(read()) };
+window.dcScheme = { SCHEMES, KITS, AXES, CONSOLE_THEMES, get, set, getSkin, setSkin, applyTheme, reset, activeTheme: () => activeTheme(read()) };
 apply(read());
