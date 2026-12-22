@@ -27,8 +27,9 @@ export const motion = {
     const vh = innerHeight;
     const first = nodes.filter((n) => n.getBoundingClientRect().top < vh * 0.95);
     const rest = nodes.filter((n) => !first.includes(n));
-    const from = { y: 26, opacity: 0, filter: 'blur(6px)' };
-    const to = { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.7, ease: 'power3.out', clearProps: 'transform,opacity,filter' };
+    // a short 3D swing-in: each panel comes up from a tilted plane further back, landing in reading order
+    const from = { y: 28, z: -110, rotationX: 8, opacity: 0, transformPerspective: 1500, transformOrigin: '50% 0%' };
+    const to = { y: 0, z: 0, rotationX: 0, opacity: 1, duration: 0.72, ease: 'power3.out', clearProps: 'transform,opacity' };
     g.fromTo(first, from, { ...to, stagger: 0.055, delay: 0.05 });
     if (rest.length && window.ScrollTrigger) {
       g.set(rest, from);

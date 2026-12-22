@@ -20,9 +20,9 @@ The Harbor section in the menu also has:
 
 Checks run when someone has Harbor open. For alerts within minutes at other times, point a free uptime pinger at `/cron/check` with `Authorization: Bearer <CRON_SECRET>`.
 
-**Look.** A flat operations console in charcoal and signal amber (`public/css/ops.css`, loaded last), IBM Plex Sans and Mono, a ship's-wheel mark. Pages: Command center (live harbor map), Fleet and services, Incident operations room, Performance analytics, Harbormaster, Briefing, Health, Plan limits, Settings check, Client pages, TV wall.
+**Look.** "Bridge at night" (`public/css/ops.css`, loaded last): sea-ink consoles with depth, brass for what is selected, signal-flag colours only for status, a faint chart grid behind everything. Barlow and Barlow Condensed (port-signage type). A layered 3D sign-in console that tilts with the pointer and swings away as the camera sails into the port; pages swing in from a tilted plane.
 
-**The port view.** `public/js/port.js` draws a container terminal at golden hour, entirely in code (no images): water with sun glints, gantry cranes, a container yard, the city and hills. Each live project is a container ship, and its distance from the berth is its real answer time; a project that is down lies at anchor with a red beacon. `public/js/stage.js` decides when it draws. It stops drawing when off screen, lowers its resolution on slow devices, then falls back to a still picture, or to the original radar without WebGL.
+**The port view.** `public/js/port.js` draws a container terminal at blue hour (golden afternoon in the light theme), entirely in code (no images): water with sun glints, gantry cranes, a container yard, the city and hills. Each live project is a container ship, and its distance from the berth is its real answer time; a project that is down lies at anchor with a red beacon. `public/js/stage.js` decides when it draws. It stops drawing when off screen, lowers its resolution on slow devices, then falls back to a still picture, or to the original radar without WebGL.
 
 One dashboard for every DevX app: live status, start/stop/restart, logs, database browser and editor, GitHub updates with optional auto-pull, encrypted credential vault, backups, TLS/DNS checks and alerts.
 

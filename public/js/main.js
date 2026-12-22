@@ -143,7 +143,7 @@ function buildShell() {
   document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu) { closeMenu(); sysBtn.focus(); } });
   const pill = h('nav', { class: 'pill', 'aria-label': 'Main' },
-    h('a', { class: 'brand', href: '#/', 'aria-label': 'DevX Harbor home' }, h('span', { class: 'logo' }, flagMark()), h('span', { class: 'wm' }, h('b', {}, 'DEVX'), h('small', {}, 'HARBOR'))),
+    h('a', { class: 'brand', href: '#/', 'aria-label': 'DevX Harbor home' }, h('span', { class: 'logo' }, flagMark()), h('span', { class: 'wm' }, h('b', {}, 'DevX Harbor'), h('small', {}, 'Port of DevX'))),
     h('div', { class: 'nvs' }, MAIN.map((n) => navBtn(n)), sysWrap),
     h('span', { class: 'vr' }),
     live,

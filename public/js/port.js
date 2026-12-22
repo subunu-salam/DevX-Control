@@ -5,8 +5,8 @@
 import * as T from '/vendor/three.module.min.js';
 
 const COAST = -24, REACH = 64; // the quay edge, and metres of water between the berth and the slowest project
-const DUSK = { skyTop: '#33486a', skyLow: '#e6a874', haze: '#c99a7c', sun: '#ffb76e', deep: '#123f52', shallow: '#22606a', light: '#ffcf9a', hemiTop: '#8aa0c2', hemiLow: '#3a2c22', sunI: 2.4, hemiI: 0.7, lamps: 1 };
-const DAY = { skyTop: '#5f8fc0', skyLow: '#f1d3ab', haze: '#d6bfa4', sun: '#ffe0b0', deep: '#165067', shallow: '#2f7a80', light: '#fff0d8', hemiTop: '#b8cbe6', hemiLow: '#5a4a38', sunI: 3.1, hemiI: 1.05, lamps: 0 };
+const DUSK = { skyTop: '#0c1c31', skyLow: '#d98a55', cool: '#2b4766', haze: '#33465a', sun: '#ff9d5c', deep: '#0a2333', shallow: '#123a4a', light: '#ffc79a', hemiTop: '#5b7ba3', hemiLow: '#2a2626', sunI: 1.7, hemiI: 1.15, lamps: 1, stars: 1 };
+const DAY = { skyTop: '#4f86bd', skyLow: '#f2cf9f', cool: '#a9c3da', haze: '#cdbca6', sun: '#ffe0b0', deep: '#13506a', shallow: '#2b7882', light: '#fff0d8', hemiTop: '#b8cbe6', hemiLow: '#5a4a38', sunI: 3.0, hemiI: 1.05, lamps: 0, stars: 0 };
 // Real container paints, toned down: no brand colours.
 const BOX = ['#9c3b2a', '#1e3d63', '#2c6b6a', '#7c838b', '#c06a2b', '#cfcac0', '#3d6a3a', '#b8932f', '#6b2f2a', '#2f4f7a', '#8a8f94', '#a54d2c'];
 const HULL = ['#1c2733', '#5a1f1f', '#1f3550', '#23302a', '#2a2a2e', '#3b2a1e', '#16324a', '#4a1c26', '#2d3a44', '#1e2b25'];
@@ -26,6 +26,7 @@ function canvasTex(w, h, paint, repeat = null) {
 const ribs = () => canvasTex(64, 32, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 4) { g.fillStyle = x % 8 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.0)'; g.fillRect(x, 0, 2, h); } g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 0, w, 2); g.fillRect(0, h - 2, w, 2); });
 const windows = (seed) => canvasTex(64, 128, (g, w, h) => { const R = rnd(seed); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); for (let y = 6; y < h - 4; y += 10) for (let x = 3; x < w - 6; x += 6) if (R() < 0.22) { g.fillStyle = R() < 0.7 ? '#ffcf8a' : '#fff0d0'; g.fillRect(x, y, 5, 3); } });
 const facade = (seed) => canvasTex(64, 128, (g, w, h) => { const R = rnd(seed); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (let y = 6; y < h - 4; y += 10) { g.fillStyle = `rgba(30,38,48,${0.18 + R() * 0.14})`; g.fillRect(3, y, w - 6, 3); } });
+const truss = () => canvasTex(256, 32, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 2); g.lineTo(w, 2); g.moveTo(0, h - 2); g.lineTo(w, h - 2); for (let x = 0; x <= w; x += 32) { g.moveTo(x, 2); g.lineTo(x + 16, h - 2); g.lineTo(x + 32, 2); } g.stroke(); });
 const glow = (rgb) => canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, `rgba(${rgb},1)`); r.addColorStop(0.25, `rgba(${rgb},.55)`); r.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
 const wakeTex = () => canvasTex(128, 256, (g, w, h) => {
   // a V of white water that starts at the stern (top) and spreads and fades behind it
@@ -45,34 +46,39 @@ float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); vec2 u=f*f*(3.-2.*f); return mix(mix(hsh(i),hsh(i+vec2(1,0)),u.x),mix(hsh(i+vec2(0,1)),hsh(i+vec2(1,1)),u.x),u.y); }`;
 const WATER_V = `varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const WATER_F = `
-uniform float uT; uniform vec3 uDeep,uShallow,uSkyTop,uSkyLow,uHaze,uSun,uSunDir; uniform float uFogNear,uFogFar; varying vec3 vP;
+uniform float uT; uniform vec3 uDeep,uShallow,uSkyTop,uSkyLow,uCool,uHaze,uSun,uSunDir; uniform float uFogNear,uFogFar; varying vec3 vP;
 ${NOISE}
 float wave(vec2 p){ float h=0.,a=.5; vec2 d=vec2(uT*.55,uT*.31); mat2 m=mat2(1.62,1.18,-1.18,1.62); for(int i=0;i<5;i++){ h+=a*vnoise(p+d); p=m*p; a*=.5; d*=1.27; } return h; }
 void main(){
   vec3 v=normalize(cameraPosition-vP); float dist=length(cameraPosition-vP);
-  vec2 p=vP.xz*.16; float e=.05; float h0=wave(p); vec2 q=vP.xz*.9+vec2(uT*.4,-uT*.25); float r0=vnoise(q);
-  vec3 n=normalize(vec3((h0-wave(p+vec2(e,0.)))*.55+(r0-vnoise(q+vec2(.08,0.)))*.10,e*2.2,(h0-wave(p+vec2(0.,e)))*.55+(r0-vnoise(q+vec2(0.,.08)))*.10));
-  n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(60.,420.,dist)*.85)); // calmer far away, no shimmer at the horizon
+  vec2 p=vP.xz*.16; float e=.05; float h0=wave(p); vec2 q=vP.xz*.9+vec2(uT*.4,-uT*.25); float r0=vnoise(q); float fine=1.-smoothstep(25.,90.,dist);
+  vec3 n=normalize(vec3((h0-wave(p+vec2(e,0.)))*.55+(r0-vnoise(q+vec2(.08,0.)))*.10*fine,e*2.2,(h0-wave(p+vec2(0.,e)))*.55+(r0-vnoise(q+vec2(0.,.08)))*.10*fine));
+  n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(35.,170.,dist))); // calm far away: no rings or shimmer at the horizon
   float fr=.02+.98*pow(1.-max(dot(n,v),0.),5.);
   vec3 r=reflect(-v,n); float up=clamp(r.y,0.,1.);
-  vec3 sky=mix(uSkyLow,uSkyTop,pow(up,.55)); sky+=uSun*pow(max(dot(r,uSunDir),0.),8.)*.35;
-  float shore=clamp((vP.x-(${COAST}.0))/70.,0.,1.); vec3 body=mix(uShallow,uDeep,shore)*(.72+.28*h0);
-  vec3 c=mix(body,sky,fr*.78);
+  float side=pow(max(dot(normalize(r.xz+1e-4),normalize(uSunDir.xz)),0.),3.); vec3 hor=mix(uCool,uSkyLow,side*.85);
+  vec3 sky=mix(hor,uSkyTop,pow(up,.5)); sky+=uSun*pow(max(dot(r,uSunDir),0.),10.)*.3;
+  float shore=clamp((vP.x-(${COAST}.0))/70.,0.,1.); vec3 body=mix(uShallow,uDeep,shore)*(.72+.28*mix(h0,.5,smoothstep(30.,140.,dist)));
+  vec3 c=mix(body,sky,fr*.62);
   float s=max(dot(r,uSunDir),0.); c+=uSun*(pow(s,1400.)*9.+pow(s,120.)*.5+pow(s,14.)*.06); // glints, the sun path, then a soft sheen
-  float lip=vP.x-(${COAST}.0); c=mix(c,vec3(.9,.92,.9),smoothstep(1.2,0.,lip)*.25*(.6+.4*sin(vP.z*1.7+uT*2.)));
+  float lip=vP.x-(${COAST}.0); float alongQuay=step(abs(vP.z),130.)*step(0.,lip); c=mix(c,vec3(.9,.92,.9),smoothstep(1.2,0.,lip)*alongQuay*.22*(.6+.4*sin(vP.z*1.7+uT*2.))); // foam only against the quay wall
   float fog=smoothstep(uFogNear,uFogFar,dist); c=mix(c,uHaze,fog);
+  c+=(hsh(gl_FragCoord.xy+fract(uT))-.5)*(3./255.); // dither: no banding rings in the smooth dark water
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 const SKY_V = `varying vec3 vD; void main(){ vD=normalize(position); vec4 p=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); gl_Position=p.xyww; }`;
 const SKY_F = `
-uniform vec3 uSkyTop,uSkyLow,uHaze,uSun,uSunDir; varying vec3 vD;
+uniform vec3 uSkyTop,uSkyLow,uCool,uHaze,uSun,uSunDir; uniform float uStars; varying vec3 vD;
 ${NOISE}
 void main(){ vec3 d=normalize(vD); float y=d.y;
-  vec3 c=mix(uHaze,uSkyLow,smoothstep(-.02,.06,y)); c=mix(c,uSkyTop,smoothstep(.04,.55,y));
+  float side=pow(max(dot(normalize(d.xz),normalize(uSunDir.xz)),0.),2.2); vec3 hor=mix(uCool,uSkyLow,side);
+  vec3 c=mix(uHaze,hor,smoothstep(-.02,.05,y)); c=mix(c,uSkyTop,smoothstep(.03,.5+side*.12,y));
+  vec2 g=floor(d.xz/(y+.35)*260.); float st=step(.9965,hsh(g))*smoothstep(.12,.5,y)*uStars; c+=vec3(.85,.9,1.)*st*(.5+.5*hsh(g+3.));
   float s=max(dot(d,uSunDir),0.); c+=uSun*(pow(s,6.)*.45+pow(s,60.)*.6); c=mix(c,vec3(1.,.95,.85),smoothstep(.9994,.9998,s));
   float cl=vnoise(d.xz/(y+.12)*3.)*vnoise(d.xz/(y+.12)*7.+3.); c=mix(c,mix(uSkyLow,vec3(1.,.9,.8),.5),smoothstep(.35,.7,cl)*smoothstep(.02,.2,y)*.35);
+  c+=(hsh(gl_FragCoord.xy)-.5)*(3./255.);
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -95,7 +101,7 @@ function hullGeo(L, B, top, bottom, bowSharp = 0.26) {
 
 export function createWorld(canvas, { onPick, onHover } = {}) {
   const r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.18; r.outputColorSpace = T.SRGBColorSpace;
+  r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.outputColorSpace = T.SRGBColorSpace;
   r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(); const cam = new T.PerspectiveCamera(30, 2, 0.5, 2400);
   const box = new T.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0); // bottom at y=0
@@ -104,12 +110,13 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
   const put = (parent, m, [x, y, z], [sx, sy, sz]) => { const b = solid(box, m); b.position.set(x, y, z); b.scale.set(sx, sy, sz); parent.add(b); return b; };
 
   /* ---------- light ---------- */
-  const sunDir = new T.Vector3(-0.78, 0.2, -0.6).normalize();
+  const sunDir = new T.Vector3(0.12, 0.1, -1).normalize(); // the last glow of the day sits over the open sea to the right of the view
   const hemi = new T.HemisphereLight('#b8cbe6', '#5a4a38', 1); scene.add(hemi);
-  const sun = new T.DirectionalLight('#ffd9a8', 3); sun.position.copy(sunDir).multiplyScalar(220); sun.castShadow = true;
+  const keyDir = new T.Vector3(0.25, 0.42, 0.87).normalize(); // light falls on the faces the camera sees; the sky glow stays behind the city
+  const sun = new T.DirectionalLight('#ffd9a8', 3); sun.position.copy(keyDir).multiplyScalar(220); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 20, far: 520 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
-  const U = { uT: { value: 0 }, uDeep: { value: new T.Color() }, uShallow: { value: new T.Color() }, uSkyTop: { value: new T.Color() }, uSkyLow: { value: new T.Color() }, uHaze: { value: new T.Color() }, uSun: { value: new T.Color() }, uSunDir: { value: sunDir }, uFogNear: { value: 160 }, uFogFar: { value: 900 } };
+  const U = { uT: { value: 0 }, uDeep: { value: new T.Color() }, uShallow: { value: new T.Color() }, uSkyTop: { value: new T.Color() }, uSkyLow: { value: new T.Color() }, uCool: { value: new T.Color() }, uStars: { value: 0 }, uHaze: { value: new T.Color() }, uSun: { value: new T.Color() }, uSunDir: { value: sunDir }, uFogNear: { value: 160 }, uFogFar: { value: 900 } };
   scene.fog = new T.Fog('#d9b593', 160, 900);
 
   /* ---------- sky and water ---------- */
@@ -131,13 +138,15 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
   // ship-to-shore gantry cranes along the quay, booms out over the water
   const craneRed = std('#a8392b', { roughness: 0.6, metalness: 0.3 }); const craneWhite = std('#e7e3da', { roughness: 0.6, metalness: 0.3 }); const dark = std('#2b2d30', { roughness: 0.7 });
   const lamps = [];
-  const cranes = [];
+  const cranes = []; const trussTex = truss(); trussTex.wrapS = T.RepeatWrapping; trussTex.repeat.set(12, 1);
+  const trussOf = (m) => new T.MeshStandardMaterial({ color: m.color, map: trussTex, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.6, metalness: 0.3 });
+  const trussRed = trussOf(craneRed), trussWhite = trussOf(craneWhite);
   for (let i = 0; i < 6; i++) {
     const g = new T.Group(); g.position.set(COAST - 7, 1.5, -46 + i * 17); scene.add(g); const m = i % 2 ? craneWhite : craneRed;
     for (const [x, z] of [[-5, -2.2], [-5, 2.2], [4, -2.2], [4, 2.2]]) put(g, m, [x, 0, z], [0.6, 15, 0.6]);
     put(g, m, [-0.5, 7, -2.2], [9.6, 0.5, 0.5]); put(g, m, [-0.5, 7, 2.2], [9.6, 0.5, 0.5]);
-    put(g, m, [3, 15, 0], [32, 0.9, 1.4]); // boom, reaching over the berth
-    put(g, m, [-10, 15, 0], [12, 0.9, 1.4]); // back reach
+    const tm = i % 2 ? trussWhite : trussRed; put(g, tm, [3, 14.6, 0], [32, 1.3, 1.4]); put(g, m, [3, 15.9, 0], [32, 0.12, 1.4]); // boom: an open lattice girder over the berth
+    put(g, tm, [-10, 14.6, 0], [12, 1.3, 1.4]); put(g, m, [-10, 15.9, 0], [12, 0.12, 1.4]); // back reach
     put(g, dark, [-3.6, 15.9, 0], [3.8, 2.4, 3.2]); // machinery house
     put(g, m, [-1.5, 19, -1.6], [0.4, 8, 0.4]).rotation.z = -0.32; put(g, m, [-1.5, 19, 1.6], [0.4, 8, 0.4]).rotation.z = -0.32; // A-frame
     const trolley = put(g, dark, [10, 14.2, 0], [1.6, 0.9, 1.8]); const spreader = put(g, dark, [10, 6, 0], [0.4, 0.3, 2.6]);
@@ -166,6 +175,8 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
     const x = COAST - 125 - R() * 190; const z = -170 + R() * 340; const far = (COAST - 125 - x) / 190; const hgt = 6 + R() ** 2.2 * (26 + far * 30); const w = 6 + R() * 9;
     const b = solid(box, cityMats[i % 4], far < 0.5, true); b.position.set(x, 1.5, z); b.scale.set(w, hgt, 6 + R() * 9); city.add(b);
   }
+  const towers = city.children.slice().sort((p, q) => q.scale.y - p.scale.y).slice(0, 12); const aviation = [];
+  for (const t of towers) { const sp = new T.Sprite(new T.SpriteMaterial({ map: glow('255,40,40'), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); sp.position.set(t.position.x, t.position.y + t.scale.y + 0.6, t.position.z); sp.scale.setScalar(3.2); scene.add(sp); aviation.push(sp); }
   // a ridge of hills on the horizon, softened by the haze
   const ridge = (x0, len, base, top, seed) => {
     const Rr = rnd(seed); const n = 90; const p = []; let h1 = top * 0.5;
@@ -184,34 +195,86 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
   const band = solid(new T.CylinderGeometry(1.0, 1.05, 1.4, 12), std('#a8392b')); band.position.y = 5.6; lh.add(band);
   const lhLamp = new T.Sprite(new T.SpriteMaterial({ map: glow('255,230,180'), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); lhLamp.position.y = 8.6; lhLamp.scale.setScalar(6); lh.add(lhLamp); lamps.push(lhLamp);
 
-  /* ---------- ships ---------- */
-  const ships = new Map(); const wakeMap = wakeTex(); const beaconMap = glow('255,70,60');
-  const white = std('#eeeae2', { roughness: 0.6 }); const glass = std('#1d2a33', { roughness: 0.25, metalness: 0.6 }); const antifoul = std('#7a2a22', { roughness: 0.7 }); const deck = std('#4b5054');
+  /* ---------- ships: shaped hulls, painted waterline, stepped bridge, navigation lights ---------- */
+  const ships = new Map(); const wakeMap = wakeTex(); const beaconMap = glow('255,60,50');
+  const glass = std('#1d2a33', { roughness: 0.25, metalness: 0.6 }); const white = std('#e9e6df', { roughness: 0.55 }); const deck = std('#3c463f', { roughness: 0.9 }); const pilot = std('#ff6b2c', { roughness: 0.5 }); const black = std('#16181b', { roughness: 0.6 });
+  const litMats = []; const navLights = [];
+  const windowMat = new T.MeshStandardMaterial({ color: '#1a2630', roughness: 0.2, metalness: 0.5, emissive: '#ffc887', emissiveIntensity: 1 }); litMats.push(windowMat);
+  const lightSprite = (rgb, size) => { const m = new T.SpriteMaterial({ map: glow(rgb), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }); const sp = new T.Sprite(m); sp.scale.setScalar(size); navLights.push(sp); return sp; };
+  /** A ship's hull from cross-sections: V-shaped at the bow, round-bilged amidships, a flat transom. Painted by height:
+   *  red antifouling at the waterline, a black boot-top band, then the hull colour. Bow at -x. */
+  function hullMesh(L, B, top, bottom, paint) {
+    const N = 30; const us = [0, 0.1, 0.2, 0.3, 0.4, 0.49, 0.5, 0.55, 0.56, 0.62, 0.7, 0.8, 0.9, 1]; const M = us.length;
+    const pos = []; const colr = []; const cTop = new T.Color(paint), cBoot = new T.Color('#141619'), cRed = new T.Color('#86281f'), cDeck = new T.Color('#3c463f');
+    const sm = (e0, e1, x) => { const k = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
+    const grid = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N; const x = -L / 2 + t * L;
+      const hb = (B / 2) * (t < 0.24 ? Math.sin((t / 0.24) * Math.PI / 2) ** 0.75 : t > 0.9 ? 1 - (t - 0.9) * 0.6 : 1);
+      const sheer = top + 0.28 * (1 - Math.min(1, t / 0.2)) ** 3; const vee = 1 - sm(0, 0.26, t) + sm(0.86, 1, t) * 0.45;
+      const row = [];
+      for (let side of [-1, 1]) for (let k = 0; k < M; k++) {
+        const u = side < 0 ? us[k] : us[M - 1 - k]; const y = sheer - (sheer - bottom) * u;
+        const fMid = u < 0.68 ? 1 : Math.sqrt(Math.max(0, 1 - ((u - 0.68) / 0.32) ** 2)); const fV = (1 - u) ** 0.9;
+        const z = side * hb * (fMid * (1 - Math.min(1, vee)) + fV * Math.min(1, vee));
+        row.push([x, y, z]);
+      }
+      grid.push(row);
+    }
+    const colAt = (y) => (y < 0.045 ? cRed : y < 0.19 ? cBoot : cTop);
+    const push = (p) => { pos.push(...p); const c = colAt(p[1]); colr.push(c.r, c.g, c.b); };
+    const W = grid[0].length;
+    for (let i = 0; i < N; i++) for (let j = 0; j < W - 1; j++) { const a0 = grid[i][j], a1 = grid[i][j + 1], b0 = grid[i + 1][j], b1 = grid[i + 1][j + 1]; push(a0); push(b0); push(a1); push(a1); push(b0); push(b1); }
+    // transom
+    const tr = grid[N]; for (let j = 1; j < W - 1; j++) { push(tr[0]); push(tr[j]); push(tr[j + 1]); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(colr, 3)); g.computeVertexNormals();
+    // deck: between the two deck edges at every station
+    const dp = []; for (let i = 0; i < N; i++) { const a0 = grid[i][0], a1 = grid[i][W - 1], b0 = grid[i + 1][0], b1 = grid[i + 1][W - 1]; dp.push(...a0, ...a1, ...b0, ...b0, ...a1, ...b1); }
+    const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.Float32BufferAttribute(dp, 3)); dg.computeVertexNormals();
+    const hull = solid(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15, side: T.DoubleSide }));
+    const dk = solid(dg, new T.MeshStandardMaterial({ color: cDeck, roughness: 0.9, side: T.DoubleSide }), false, true); dk.position.y = -0.02;
+    return [hull, dk];
+  }
+  const cTmp = new T.Color();
   function makeShip(a, i) {
-    const h = hash(a.id); const Rs = rnd(h); const L = 13 + (h % 5); const B = 2.3 + (h % 3) * 0.2;
+    const h = hash(a.id); const Rs = rnd(h); const L = 14 + (h % 5) * 0.8; const B = 2.15 + (h % 3) * 0.15;
     const g = new T.Group(); scene.add(g); const body = new T.Group(); g.add(body);
-    const hullCol = HULL[i % HULL.length];
-    body.add(solid(hullGeo(L, B, 0.15, -0.9, 0.24), antifoul, true, false));
-    body.add(solid(hullGeo(L, B * 1.02, 1.25, 0.15, 0.25), std(hullCol, { roughness: 0.55, metalness: 0.2 })));
-    put(body, deck, [0.2, 1.24, 0], [L * 0.86, 0.05, B * 0.92]);
-    // bridge and accommodation at the stern, funnel just behind
-    const sx = L / 2 - 1.7; put(body, white, [sx, 1.25, 0], [2.0, 2.6, B * 0.9]); put(body, glass, [sx - 1.02, 3.2, 0], [0.06, 0.45, B * 0.86]); put(body, white, [sx, 3.85, 0], [2.3, 0.18, B * 1.2]);
-    put(body, glass, [sx - 0.9, 3.55, 0], [0.5, 0.28, B * 1.15]);
-    const funnel = put(body, std(hullCol, { roughness: 0.5 }), [sx + 1.15, 1.25, 0], [0.8, 3.3, 0.9]); put(body, std(['#c9a23a', '#e7e3da', '#a8392b'][h % 3]), [sx + 1.15, 3.4, 0], [0.82, 0.4, 0.92]);
-    // containers: bays along the deck, rows across, two to five tiers
-    const slots = []; const rows = Math.floor((B * 0.88) / 0.52); const bays = Math.floor((L - 5.2) / 1.5);
-    for (let b = 0; b < bays; b++) { const tiers = 2 + Math.floor(Rs() * 3.5); for (let rr = 0; rr < rows; rr++) { const tt = tiers - (rr === 0 || rr === rows - 1 ? 1 : 0); for (let t = 0; t < tt; t++) if (Rs() > 0.06) slots.push([-L / 2 + 2.6 + b * 1.5, 1.28 + t * 0.52, -((rows - 1) * 0.52) / 2 + rr * 0.52]); } }
+    const hullCol = HULL[i % HULL.length]; const top = 1.3;
+    body.add(...hullMesh(L, B, top, -1.0, hullCol));
+    // accommodation block near the stern: four stepped decks, a full-width bridge with wings, lit windows
+    const ax = L / 2 - 2.3; const aw = B * 0.86;
+    for (let k = 0; k < 4; k++) { const len = 2.2 - k * 0.12; put(body, white, [ax + k * 0.04, top + k * 0.46, 0], [len, 0.46, aw]); put(body, windowMat, [ax + k * 0.04 - len / 2 - 0.005, top + k * 0.46 + 0.2, 0], [0.02, 0.11, aw * 0.84]); }
+    put(body, white, [ax - 0.1, top + 1.84, 0], [1.6, 0.44, B * 1.12]); put(body, windowMat, [ax - 0.91, top + 2.0, 0], [0.02, 0.16, B * 1.04]);
+    put(body, black, [ax - 0.1, top + 2.28, 0], [1.7, 0.05, B * 1.16]);
+    const mast = put(body, white, [ax + 0.2, top + 2.3, 0], [0.06, 1.3, 0.06]); put(body, black, [ax + 0.2, top + 3.1, 0], [0.05, 0.05, 0.9]);
+    // funnel, its company band and a black top
+    const fx = ax + 1.45; put(body, std(hullCol, { roughness: 0.5 }), [fx, top, 0], [0.9, 2.5, 0.8]); put(body, std(['#c9a23a', '#e7e3da', '#a8392b', '#2f6fb5'][h % 4]), [fx, top + 1.7, 0], [0.92, 0.42, 0.82]); put(body, black, [fx, top + 2.5, 0], [0.92, 0.18, 0.82]);
+    // lifeboats in pilot orange on each side
+    for (const zs of [-1, 1]) { const lb = solid(new T.CapsuleGeometry(0.13, 0.55, 3, 8), pilot); lb.rotation.z = Math.PI / 2; lb.position.set(ax + 0.5, top + 1.12, zs * (aw / 2 + 0.16)); body.add(lb); }
+    // forecastle, bow mast with its masthead light
+    put(body, deck, [-L / 2 + 1.5, top + 0.02, 0], [1.6, 0.22, B * 0.6]); put(body, white, [-L / 2 + 1.4, top, 0], [0.05, 1.5, 0.05]);
+    // containers: 40 ft boxes in bays, nine rows across, stepped tiers so the bridge can see over the bow
+    const slots = []; const rows = Math.floor((B * 0.9) / 0.25); const bayStart = -L / 2 + 2.6, bayEnd = ax - 1.4; const bays = Math.floor((bayEnd - bayStart) / 1.3);
+    for (let bb = 0; bb < bays; bb++) {
+      const fore = bb / Math.max(1, bays - 1); const tiersMax = 3 + Math.round(fore * 3); const tiers = Math.max(2, tiersMax - Math.floor(Rs() * 2));
+      for (let rr = 0; rr < rows; rr++) { const edge = rr === 0 || rr === rows - 1; const tt = tiers - (edge ? 1 : 0) - (Rs() < 0.12 ? 1 : 0); for (let t = 0; t < tt; t++) slots.push([bayStart + bb * 1.3 + 0.62, top + 0.01 + t * 0.262, -((rows - 1) * 0.25) / 2 + rr * 0.25]); }
+    }
     const boxes = new T.InstancedMesh(box, boxMat, slots.length); boxes.castShadow = true; boxes.receiveShadow = true;
-    slots.forEach(([x, y, z], k) => { d.position.set(x, y, z); d.rotation.set(0, 0, 0); d.scale.set(1.42, 0.5, 0.5); d.updateMatrix(); boxes.setMatrixAt(k, d.matrix); boxes.setColorAt(k, col.set(BOX[Math.floor(Rs() * BOX.length)])); });
+    slots.forEach(([x, y, z], k) => { d.position.set(x, y, z); d.rotation.set(0, 0, 0); d.scale.set(1.22, 0.258, 0.243); d.updateMatrix(); boxes.setMatrixAt(k, d.matrix); boxes.setColorAt(k, cTmp.set(BOX[Math.floor(Rs() * BOX.length)]).offsetHSL(0, (Rs() - 0.5) * 0.05, (Rs() - 0.5) * 0.08)); });
     body.add(boxes);
-    const mast = put(body, white, [-L / 2 + 1.4, 1.25, 0], [0.12, 2.4, 0.12]);
-    const beacon = new T.Sprite(new T.SpriteMaterial({ map: beaconMap, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); beacon.position.set(sx, 4.6, 0); beacon.scale.setScalar(3); body.add(beacon);
-    const wake = new T.Mesh(new T.PlaneGeometry(B * 3.4, L * 1.9), new T.MeshBasicMaterial({ map: wakeMap, transparent: true, depthWrite: false, opacity: 0.85 }));
-    wake.rotation.x = -Math.PI / 2; wake.rotation.z = Math.PI / 2; wake.position.set(L / 2 + L * 0.93, 0.03, 0); g.add(wake);
-    const bow = new T.Mesh(new T.PlaneGeometry(B * 2.2, 3.2), new T.MeshBasicMaterial({ map: wakeMap, transparent: true, depthWrite: false, opacity: 0.6 }));
-    bow.rotation.x = -Math.PI / 2; bow.rotation.z = Math.PI / 2; bow.position.set(-L / 2 + 0.9, 0.04, 0); g.add(bow);
+    // navigation lights: red to port, green to starboard, white masthead and stern; two reds stacked when not under command
+    const port = lightSprite('255,70,60', 0.9); port.position.set(ax - 0.9, top + 2.05, -B * 0.58); body.add(port);
+    const stbd = lightSprite('70,255,140', 0.9); stbd.position.set(ax - 0.9, top + 2.05, B * 0.58); body.add(stbd);
+    const head = lightSprite('255,245,225', 1.1); head.position.set(-L / 2 + 1.4, top + 1.55, 0); body.add(head);
+    const stern = lightSprite('255,245,225', 0.8); stern.position.set(L / 2, top + 0.3, 0); body.add(stern);
+    const beacon = new T.Group(); for (const dy of [0, 0.5]) { const sp = new T.Sprite(new T.SpriteMaterial({ map: beaconMap, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); sp.position.y = dy; sp.scale.setScalar(1.6); beacon.add(sp); } beacon.position.set(ax + 0.2, top + 3.4, 0); body.add(beacon);
+    beacon.material = beacon.children[0].material; // so the frame loop can pulse it
+    const wake = new T.Mesh(new T.PlaneGeometry(B * 3.2, L * 2), new T.MeshBasicMaterial({ map: wakeMap, transparent: true, depthWrite: false, opacity: 0.85 }));
+    wake.rotation.x = -Math.PI / 2; wake.rotation.z = Math.PI / 2; wake.position.set(L / 2 + L, 0.03, 0); g.add(wake);
+    const bow = new T.Mesh(new T.PlaneGeometry(B * 2.4, 3.6), new T.MeshBasicMaterial({ map: wakeMap, transparent: true, depthWrite: false, opacity: 0.6 }));
+    bow.rotation.x = -Math.PI / 2; bow.rotation.z = Math.PI / 2; bow.position.set(-L / 2 + 1.1, 0.04, 0); g.add(bow);
     const hit = new T.Mesh(new T.BoxGeometry(L, 4, B * 1.6), new T.MeshBasicMaterial({ visible: false })); hit.position.y = 1.5; hit.userData.id = a.id; g.add(hit);
-    void funnel; void mast;
+    void mast;
     return { g, body, beacon, wake, bow, hit, L, k: (h % 100) / 16, x: COAST + REACH + 60, z: 0, tx: 0, tz: 0, sunk: 0, heading: 0, bad: false, off: false, lift: 0, gone: false, v: 0 };
   }
 
@@ -260,10 +323,10 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
   let dusk = 1, duskTo = 1; const cA = new T.Color(), cB = new T.Color();
   const mix = (k) => cA.set(DAY[k]).lerp(cB.set(DUSK[k]), dusk);
   function tint() {
-    U.uSkyTop.value.copy(mix('skyTop')); U.uSkyLow.value.copy(mix('skyLow')); U.uHaze.value.copy(mix('haze')); U.uSun.value.copy(mix('sun')); U.uDeep.value.copy(mix('deep')); U.uShallow.value.copy(mix('shallow'));
+    U.uSkyTop.value.copy(mix('skyTop')); U.uSkyLow.value.copy(mix('skyLow')); U.uCool.value.copy(mix('cool')); U.uStars.value = lerp(DAY.stars, DUSK.stars, dusk); U.uHaze.value.copy(mix('haze')); U.uSun.value.copy(mix('sun')); U.uDeep.value.copy(mix('deep')); U.uShallow.value.copy(mix('shallow'));
     scene.fog.color.copy(mix('haze')); sun.color.copy(mix('light')); hemi.color.copy(mix('hemiTop')); hemi.groundColor.copy(mix('hemiLow'));
     sun.intensity = lerp(DAY.sunI, DUSK.sunI, dusk); hemi.intensity = lerp(DAY.hemiI, DUSK.hemiI, dusk);
-    for (const m of cityMats) m.emissiveIntensity = dusk * 0.55; for (const l of lamps) l.material.opacity = 0.15 + dusk * 0.85;
+    for (const m of cityMats) m.emissiveIntensity = dusk * 1.1; for (const l of lamps) l.material.opacity = 0.1 + dusk * 0.9; for (const m of litMats) m.emissiveIntensity = 0.15 + dusk * 1.6; for (const l of navLights) l.material.opacity = 0.25 + dusk * 0.75;
   }
 
   /* ---------- frame ---------- */
@@ -274,6 +337,7 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
     time += dt; U.uT.value = time;
     if (Math.abs(dusk - duskTo) > 0.002) { dusk = lerp(dusk, duskTo, 1 - Math.exp(-dt * 2.4)); tint(); } else if (dusk !== duskTo) { dusk = duskTo; tint(); }
     for (const c of cranes) { const reach = 8 + Math.sin(time * 0.3 + c.k) * 7; c.trolley.position.x = reach; c.spreader.position.x = reach; c.spreader.position.y = 9 + Math.sin(time * 0.45 + c.k * 2) * 3.5; }
+    aviation.forEach((sp, k) => { sp.material.opacity = dusk * (Math.sin(time * 2.1 + k * 1.3) > 0.6 ? 1 : 0.08); });
     lhLamp.material.opacity = (0.2 + dusk * 0.8) * (0.55 + 0.45 * Math.max(0, Math.sin(time * 1.7)));
     for (const t of tugs) { const a = time * t.sp + t.k; t.g.position.set(t.cx + Math.cos(a) * t.r, 0.1 + Math.sin(time * 1.3 + t.k) * 0.04, t.cz + Math.sin(a) * t.r * 0.6); t.g.rotation.y = -Math.atan2(Math.cos(a) * t.r * 0.6, -Math.sin(a) * t.r) + Math.PI; }
     for (const [id, s] of ships) {
@@ -283,17 +347,17 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
       s.g.position.set(s.x, 0, s.z); s.g.rotation.y = s.heading * s.sunk + Math.sin(time * 0.12 + s.k) * 0.02;
       s.body.position.y = Math.sin(time * 0.8 + s.k) * 0.06 - s.sunk * 0.25 + s.lift * 0.25; s.body.rotation.x = Math.sin(time * 0.6 + s.k) * 0.012 + s.sunk * 0.07; s.body.rotation.z = Math.sin(time * 0.5 + s.k * 2) * 0.008;
       const moving = s.off ? 0 : 0.18 + s.v * 0.82; s.wake.material.opacity = 0.85 * moving; s.wake.visible = moving > 0.02; s.bow.material.opacity = 0.6 * moving; s.bow.visible = s.wake.visible;
-      s.beacon.visible = s.bad; s.beacon.material.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(time * 4.5)); s.beacon.scale.setScalar(2.4 + Math.max(0, Math.sin(time * 4.5)) * 2.2 + s.lift);
+      s.beacon.visible = s.bad; const pulse = 0.45 + 0.55 * Math.max(0, Math.sin(time * 3.2)); for (const sp of s.beacon.children) { sp.material.opacity = pulse; sp.scale.setScalar(1.4 + pulse * 1.6 + s.lift); }
     }
     aim(time);
     if (start) { const q = Math.min(1, ((time - t0) * 1000) / span); const e = ease(q); now.at.lerpVectors(start.at, want.at, e); now.eye.lerpVectors(start.eye, want.eye, e); now.eye.y += Math.sin(q * Math.PI) * Math.min(14, start.eye.distanceTo(want.eye) * 0.12); if (q >= 1) start = null; } else { now.at.lerp(want.at, 1 - Math.exp(-dt * 2)); now.eye.lerp(want.eye, 1 - Math.exp(-dt * 2)); }
     pointer.sx = lerp(pointer.sx, pointer.x, 1 - Math.exp(-dt * 2.5)); pointer.sy = lerp(pointer.sy, pointer.y, 1 - Math.exp(-dt * 2.5)); const dist = now.eye.distanceTo(now.at);
     cam.position.copy(now.eye); cam.position.x += pointer.sx * dist * 0.03; cam.position.y = Math.max(4, cam.position.y - pointer.sy * dist * 0.02); cam.lookAt(now.at);
-    sun.target.position.copy(now.at); sun.position.copy(now.at).addScaledVector(sunDir, 220);
+    sun.target.position.copy(now.at); sun.position.copy(now.at).addScaledVector(keyDir, 220);
   }
   function draw(still = false) {
     size(); r.render(scene, cam);
-    for (const [id, el] of labels) { const s = ships.get(id); if (!s) { el.style.opacity = '0'; continue; } pv.set(s.x + s.L * 0.3, s.body.position.y + 6.2, s.z).project(cam); s.sx = (pv.x * 0.5 + 0.5) * w; s.sy = (-pv.y * 0.5 + 0.5) * hgt; s.on = pv.z < 1 && s.sx > 24 && s.sx < w - 24 && s.sy > 20 && s.sy < hgt; }
+    for (const [id, el] of labels) { const s = ships.get(id); if (!s) { el.style.opacity = '0'; continue; } pv.set(s.x + s.L * 0.28, s.body.position.y + 5.4, s.z).project(cam); s.sx = (pv.x * 0.5 + 0.5) * w; s.sy = (-pv.y * 0.5 + 0.5) * hgt; s.on = pv.z < 1 && s.sx > 24 && s.sx < w - 24 && s.sy > 20 && s.sy < hgt; }
     const list = [...labels].map(([id, el]) => ({ el, s: ships.get(id) })).filter((o) => o.s && 'sx' in o.s).sort((a, b) => b.s.sy - a.s.sy); const used = [];
     for (const { el, s } of list) { const lw = el.offsetWidth || 110; let y = s.sy; for (let n = 0; n < 12; n++) { const o = used.find((q) => Math.abs(q.x - s.sx) < (q.w + lw) / 2 + 5 && Math.abs(q.y - y) < 25); if (!o) break; y = o.y - 26; } used.push({ x: s.sx, y, w: lw }); const lx = Math.min(w - lw / 2 - 8, Math.max(lw / 2 + 8, s.sx)); s.ly = s.ly == null || still ? y : lerp(s.ly, y, 0.25); el.style.transform = `translate(${lx.toFixed(1)}px, ${s.ly.toFixed(1)}px) translate(-50%, -100%)`; el.style.opacity = s.on ? '1' : '0'; el.style.visibility = s.on ? 'visible' : 'hidden'; }
   }

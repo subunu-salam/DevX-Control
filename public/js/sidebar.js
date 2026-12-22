@@ -98,7 +98,7 @@ export function makeSidebar(deps) {
   const lookBtn = h('button', { class: 'sb-icon', type: 'button', 'aria-label': 'Console look and color', title: 'Look and color', onclick: () => deps.openAppearance() }, icon('palette', 18));
   const outBtn = h('button', { class: 'sb-icon', type: 'button', 'aria-label': 'Sign out', title: 'Sign out', onclick: () => deps.signOut() }, icon('logout', 18));
   const search = h('button', { class: 'sb-search', type: 'button', 'aria-label': 'Search and jump', onclick: () => deps.palette() }, icon('search', 16), h('span', { class: 'sb-lb' }, 'Search'), h('kbd', { class: 'sb-lb' }, '/'));
-  const brand = h('a', { class: 'sb-brand', href: '#/', 'aria-label': 'DevX Harbor home' }, h('span', { class: 'logo' }, flagMark()), h('span', { class: 'wm sb-lb' }, h('b', {}, 'DEVX'), h('small', {}, 'HARBOR')));
+  const brand = h('a', { class: 'sb-brand', href: '#/', 'aria-label': 'DevX Harbor home' }, h('span', { class: 'logo' }, flagMark()), h('span', { class: 'wm sb-lb' }, h('b', {}, 'DevX Harbor'), h('small', {}, 'Port of DevX')));
   const onboard = deps.getMe().admin ? h('button', { class: 'sb-cta', type: 'button', onclick: () => deps.go('/onboard'), title: 'Onboard repo' }, icon('plus', 16), h('span', { class: 'sb-lb' }, 'Onboard repo')) : null;
 
   el.append(h('div', { class: 'sb-head' }, brand, collapseBtn), search, onboard, tree,
