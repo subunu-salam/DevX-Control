@@ -56,7 +56,8 @@ test('false mass outages from before the fix are removed from history, real ones
   const t = Date.parse('2026-12-22T09:22:13.807Z'); const day = '2026-12-22'; const ids = ['a', 'b', 'c', 'd', 'e'];
   const incidents = [
     ...ids.slice(0, 4).map((id) => ({ id: `I-x-${id}`, app: id, start: t, end: t + 60000, status: 'down' })),
-    { id: 'I-real-e', app: 'e', start: t - 3600e3, end: null, status: 'down' },
+    { id: 'I-real-e', app: 'e', start: t - 3600e3, end: null, status: 'down', kind: 'crash' },
+    { id: 'I-lone-b', app: 'b', start: t - 600e3, end: t + 60000, status: 'down', kind: 'slow' }, // a frozen check on its own
   ];
   const hist = Object.fromEntries(ids.map((id) => [id, [{ t: t - 15000, s: 'h', ms: 120 }, { t, s: id === 'e' ? 'd' : 'd', ms: null }, { t: t + 15000, s: id === 'e' ? 'd' : 'h', ms: 130 }]]));
   const days = Object.fromEntries(ids.map((id) => [id, { [day]: id === 'e' ? [1, 3] : [2, 3] }]));
@@ -66,5 +67,7 @@ test('false mass outages from before the fix are removed from history, real ones
   assert.deepEqual(monitor.events.map((e) => e.id), [2]);
   assert.deepEqual(monitor.days.a[day], [2, 2]); // the false down reading no longer counts against uptime
   assert.equal(monitor.hist.a.length, 2);
+  assert.equal(monitor.hist.e.length, 3); // e was really down then: its readings stay
+  assert.deepEqual(monitor.days.e[day], [1, 3]);
   assert.equal(monitor.forgetFalseAlarms(), 0); // running it again changes nothing
 });
