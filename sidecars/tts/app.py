@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DevX Fleet — Jarvis TTS sidecar. One internal interface, swappable engines.
+DevX Harbor — Jarvis TTS sidecar. One internal interface, swappable engines.
 
   GET  /healthz                 -> {"ok":true,"engines":{...}}
   GET  /voices                  -> {"voices":[{engine,id,label,lang,gender}]}

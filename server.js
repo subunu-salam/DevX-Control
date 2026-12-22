@@ -1,4 +1,4 @@
-// DevX Fleet - fleet console for the DevX VPS. API is versioned under /api/v1 and documented in openapi.yaml.
+// DevX Harbor - fleet console for the DevX VPS. API is versioned under /api/v1 and documented in openapi.yaml.
 import './lib/loadenv.js';
 import express from './lib/mini.js';
 import os from 'node:os';
@@ -11,6 +11,8 @@ import { loadRegistry, readEnv, writeEnv, maskValue } from './lib/registry.js';
 import { makeAuth } from './lib/auth.js';
 import { makeUsers, MIN_PASSWORD } from './lib/users.js';
 import { Monitor } from './lib/monitor.js';
+import { makeHarbor } from './lib/harbor.js';
+import { statusHtml, reportHtml } from './lib/harborpages.js';
 import { makeOps } from './lib/ops.js';
 import { createJob, getJob, runningJob } from './lib/jobs.js';
 import { problem, notFound, badRequest, conflict } from './lib/problem.js';
@@ -71,11 +73,13 @@ const registry = loadRegistry(env.APPS_JSON || path.join(here, 'apps.json'), APP
 if (env.SERVER_IP) registry.serverIp = env.SERVER_IP;
 
 /* ---------------------------- alerts ---------------------------- */
+let harbor = null; // set below; alerts go through DevX Harbor's channels (saved in the app or set on the host)
 async function notify(text) {
+  if (harbor) return harbor.send(text);
   const jobs = [];
   if (env.ALERT_WEBHOOK) jobs.push(fetch(env.ALERT_WEBHOOK, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, content: text }), signal: AbortSignal.timeout(8000) }));
   if (env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT)
-    jobs.push(fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `DevX Fleet: ${text}` }), signal: AbortSignal.timeout(8000) }));
+    jobs.push(fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `DevX Harbor: ${text}` }), signal: AbortSignal.timeout(8000) }));
   await Promise.allSettled(jobs);
 }
 
@@ -108,6 +112,8 @@ const llm = makeLlm({ integrations });
 const localAgent = makeLocalAgent({ llm, ops, monitor });
 const releases = makeReleaseNotes({ registry, llm, dataDir: DATA_DIR, audit: (id, msg, level = 'info') => monitor.event('release', id, msg, level) });
 const autopilot = makeAutopilot({ registry, github, llm, ops, monitor, dataDir: DATA_DIR, appsDir: APPS_DIR, audit: (id, msg, level = 'info') => monitor.event('autopilot', id, msg, level), createJob, runningJob, remoteUrl: (repo) => `${env.GIT_REMOTE_BASE || 'https://github.com'}/${repo}.git` });
+harbor = makeHarbor({ dataDir: DATA_DIR, key: env.VAULT_KEY || secret, publicGit, monitor, registry, autopilot, gitx, notify });
+monitor.explain = (inc) => harbor.explain(inc);
 const upgrades = makeUpgrades({ registry, llm, dataDir: DATA_DIR, autopilot, audit: (id, msg, level = 'info') => monitor.event('autopilot', id, msg, level) });
 const themes = themeLib.makeThemes({ dataDir: DATA_DIR });
 const lab = labLib.makeThemeLab({ dataDir: DATA_DIR, themes });
@@ -192,6 +198,26 @@ app.use((req, res, next) => { if (req.path.startsWith('/api/')) res.set('Cache-C
 
 app.get('/healthz', (req, res) => res.json({ ok: true, lastTick: monitor.lastTick }));
 
+/* ---- DevX Harbor: public client status pages and scheduled jobs (no sign-in) ---- */
+app.get('/status/:slug', (req, res) => {
+  const d = /^[a-z0-9-]{3,48}$/.test(req.params.slug) ? harbor.publicStatus(req.params.slug) : null;
+  res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex');
+  if (!d) return res.status(404).type('text/html').send(statusHtml(null));
+  res.type('text/html').send(statusHtml(d));
+});
+/** Vercel Cron (Authorization: Bearer CRON_SECRET) or an uptime pinger with the same header. */
+const cronOk = (req) => !!env.CRON_SECRET && (req.headers.authorization === `Bearer ${env.CRON_SECRET}` || req.query.key === env.CRON_SECRET);
+app.get('/cron/check', async (req, res) => {
+  if (!cronOk(req)) return res.status(401).json({ error: 'Not allowed' });
+  await monitor.tick(); await Promise.allSettled([...monitor.pending]);
+  res.json({ ok: true, down: registry.apps.filter((a) => ['down', 'crashing'].includes(monitor.status[a.id])).map((a) => a.id) });
+});
+app.get('/cron/daily', async (req, res) => {
+  if (!cronOk(req)) return res.status(401).json({ error: 'Not allowed' });
+  await monitor.tick(); await Promise.allSettled([...monitor.pending]); await monitor.checkCerts().catch(() => {});
+  res.json(await harbor.sendBriefing());
+});
+
 const api = express.Router();
 const assistantApprovals = new Map();
 app.use('/api/v1', api);
@@ -240,7 +266,7 @@ api.use(auth.middleware);
 /* ---- who may touch what ----
    admin: everything. member: only the projects they were given; read-only unless "operate"; never the server, connections,
    vault, onboarding, database contents or user management. Enforced here, so the UI hiding things is only a courtesy. */
-const MEMBER_BLOCKED = [/^\/(hosted|connections|setup|github|dns|host|onboard|users|credentials|creator|mongo)(\/|$)/, /^\/autopilot\/(config|floors)/, /^\/updates\/check$/, /^\/apps\/[^/]+\/(db|credentials|secrets|route|mongo|repo\.zip)(\/|$)/, /^\/reviews\/[^/]+\/(approve|reject|changes)$/];
+const MEMBER_BLOCKED = [/^\/harbor\/(channels|pages|report|settings-check|briefing\/send)(\/|$)/, /^\/(hosted|connections|setup|github|dns|host|onboard|users|credentials|creator|mongo)(\/|$)/, /^\/autopilot\/(config|floors)/, /^\/updates\/check$/, /^\/apps\/[^/]+\/(db|credentials|secrets|route|mongo|repo\.zip)(\/|$)/, /^\/reviews\/[^/]+\/(approve|reject|changes)$/];
 const MEMBER_ACTIONS = [/^\/apps\/[^/]+\/(start|stop|restart|redeploy|rollback|backup|git\/check|settings)$/, /^\/containers\/[^/]+\/(start|stop|restart)$/, /^\/autopilot\/(scan|advise|tasks)$/, /^\/autopilot\/findings\/[^/]+\/fix$/];
 // POSTs that only compute something (no change to any app or setting), so read-only members may use them too
 const READ_POSTS = [/^\/ledger\/run$/, /^\/design\/component$/, /^\/apps\/[^/]+\/(view-token|design\/code)$/];
@@ -294,7 +320,7 @@ api.post('/assistant/chat', wrap(async (req, res) => {
   const request = messages.at(-1).content;
   const asksEdit = /\b(add|create|change|update|fix|edit|implement|build|redesign|remove|improve|design|make|rewrite|refactor)\b/i.test(request);
   const canApproveEdit = asksEdit && req.user.role === 'admin' && !!targetApp && targetApp.id !== 'devx-control' && (!targetApp.repo || github.canWrite());
-  const context = { role: 'system', content: `Live DevX Fleet context snapshot (read-only, may be stale by the time you answer):\nSigned-in user: ${req.user.name} (${req.user.role}). Current screen: ${page}. Selected app: ${targetApp ? JSON.stringify({ id: targetApp.id, name: targetApp.name, stack: targetApp.stack, repo: targetApp.repo, url: targetApp.urls[0]?.url, database: targetApp.db?.type || 'none' }) : 'none'}.\nVisible apps and health: ${JSON.stringify(apps)}\nRecent visible activity: ${JSON.stringify(events)}\nYou are the implementation assistant for the selected application. For read-only questions, answer directly. For a requested app change, never say that you cannot make edits: explain a concrete scope, affected app, backup, validation, deployment and rollback in your reply, then ask for one explicit approval. The UI will show an “Approve & implement” control only when an admin is on an eligible app. No changes happen until that control is pressed. After approval, GitHub-linked apps use Autopilot; local apps without a GitHub repo use an isolated source copy and deploy only after the build and health check pass. Both flows back up source and local databases first, preserve the existing Caddy route, and treat this as the only approval. If checks fail, the candidate is not left live. For an app outside the admin's scope or a request to edit DevX Fleet itself, state that limitation and do not promise an approval control. Never claim changes before they are complete; never edit DevX Fleet through this assistant.` };
+  const context = { role: 'system', content: `Live DevX Harbor context snapshot (read-only, may be stale by the time you answer):\nSigned-in user: ${req.user.name} (${req.user.role}). Current screen: ${page}. Selected app: ${targetApp ? JSON.stringify({ id: targetApp.id, name: targetApp.name, stack: targetApp.stack, repo: targetApp.repo, url: targetApp.urls[0]?.url, database: targetApp.db?.type || 'none' }) : 'none'}.\nVisible apps and health: ${JSON.stringify(apps)}\nRecent visible activity: ${JSON.stringify(events)}\nYou are the implementation assistant for the selected application. For read-only questions, answer directly. For a requested app change, never say that you cannot make edits: explain a concrete scope, affected app, backup, validation, deployment and rollback in your reply, then ask for one explicit approval. The UI will show an “Approve & implement” control only when an admin is on an eligible app. No changes happen until that control is pressed. After approval, GitHub-linked apps use Autopilot; local apps without a GitHub repo use an isolated source copy and deploy only after the build and health check pass. Both flows back up source and local databases first, preserve the existing Caddy route, and treat this as the only approval. If checks fail, the candidate is not left live. For an app outside the admin's scope or a request to edit DevX Harbor itself, state that limitation and do not promise an approval control. Never claim changes before they are complete; never edit DevX Harbor through this assistant.` };
   let answer;
   try { answer = await llm.chat([context, ...messages], { maxTokens: 1600, temperature: 0.25, timeout: 120000 }); }
   catch (e) {
@@ -391,6 +417,7 @@ api.get('/fleet', async (req, res) => {
     summary: {
       total: apps.length, healthy: count('healthy'), degraded: count('degraded') + count('crashing'), down: count('down'), stopped: count('stopped'),
       reviews: autopilot.pendingCount(req.allow),
+      incidents: monitor.incidents.filter((i) => !i.end && seen(req, i.app)).length,
       avgMs: ms.length ? Math.round(ms.reduce((s, v) => s + v, 0) / ms.length) : null,
       cpu: +apps.reduce((s, a) => s + a.cpu, 0).toFixed(1), mem: apps.reduce((s, a) => s + a.mem, 0),
       nextCertDays: days.length ? Math.min(...days) : null,
@@ -659,8 +686,8 @@ api.post('/apps/:id/look/apply', async (req, res) => {
     if (b.accent && !dna) kit = kitLib.withAccent(kit, String(b.accent));
     const css = dna ? dnaBundle.css : kitLib.buildKitCss(kit); if (css.length > 120000) return badRequest(res, 'That look is too large.');
     const explain = `Applied the ${kit.name} UI kit (${how}) to the whole project with devx-theme.css and devx-theme.js, linked last in every page.`;
-    const assets = [{ name: 'devx-theme.css', content: `/* ${kit.name}: ${kit.blurb || kit.family} - generated by DevX Fleet */\n${css}` }];
-    assets.push({ name: 'devx-theme.js', content: `/* ${kit.name} role detector and motion - generated by DevX Fleet */\n${dna ? dnaBundle.roles + '\n' + dnaBundle.js : kitLib.kitRolesJs(kit)}` });
+    const assets = [{ name: 'devx-theme.css', content: `/* ${kit.name}: ${kit.blurb || kit.family} - generated by DevX Harbor */\n${css}` }];
+    assets.push({ name: 'devx-theme.js', content: `/* ${kit.name} role detector and motion - generated by DevX Harbor */\n${dna ? dnaBundle.roles + '\n' + dnaBundle.js : kitLib.kitRolesJs(kit)}` });
     const rebuild = b.depth === 'rebuild';
     const spec = rebuild ? kitRebuildSpec(kit, css, dna ? dnaLib.dnaDescribe(dna) : '') : '';
     const run = sim(a) ? { id: 'demo-run' } : await autopilot.task(a.id, rebuild ? `Redesign the whole project in the "${kit.name}" UI kit` : `Apply the "${kit.name}" look to the whole project`, rebuild ? 'Rewrites the components so they are built like the kit, and adds the kit stylesheet and script as a safety net.' : 'Adds a stylesheet and a small script linked last in every page. No layout, text or behaviour changes.', spec, { assets, explain, report: { title: `Apply the "${kit.name}" look`, summary: explain, cause: 'You chose a new look for the project.', frontend: ['Colours, fonts, buttons, forms, tables, cards and navigation follow the new kit on every page.'], backend: ['No change.'], risk: 'low' } });
@@ -705,7 +732,7 @@ api.post('/apps/:id/design/apply', async (req, res) => {
   for (const c of comps) if (typeof c?.css !== 'string' || typeof c?.html !== 'string' || c.css.length > 60000 || c.html.length > 60000) return badRequest(res, 'A component in the request is malformed.');
   const count = code.count + comps.length; if (!count) return badRequest(res, 'There is nothing to apply yet.');
   const css = [code.css, ...comps.map((c) => c.css)].filter(Boolean).join('\n\n');
-  const det = { assets: css ? [{ name: 'devx-edits.css', content: `/* visual edits - generated by DevX Fleet */\n${css}\n` }] : [], replacements: comps.filter((c) => c.from && c.from.length >= 8).map((c) => ({ from: String(c.from).slice(0, 20000), to: c.html })), explain: `${count} visual change${count === 1 ? '' : 's'} applied with devx-edits.css${comps.length ? ' and section replacements' : ''}.`,
+  const det = { assets: css ? [{ name: 'devx-edits.css', content: `/* visual edits - generated by DevX Harbor */\n${css}\n` }] : [], replacements: comps.filter((c) => c.from && c.from.length >= 8).map((c) => ({ from: String(c.from).slice(0, 20000), to: c.html })), explain: `${count} visual change${count === 1 ? '' : 's'} applied with devx-edits.css${comps.length ? ' and section replacements' : ''}.`,
     report: { title: `Apply ${count} visual change${count === 1 ? '' : 's'}`, summary: 'Changes you made in the visual editor, applied exactly as previewed.', cause: 'You edited the look in the visual editor.', frontend: ['The edited elements look like they did in the preview.'], backend: ['No change.'], risk: 'low' } };
   if (code.textChanges.length) { if (!llm.configured()) { if (!det.assets.length && !det.replacements.length) return conflict(res, 'Changing text in the source needs an AI model (Connections). Style changes do not.'); det.explain += ' Text changes were left out because no AI model is connected.'; } else { det.textNote = code.textChanges.map((t) => `${t.selector}: "${t.before}" -> "${t.after}"`).join('\n'); } }
   try {
@@ -983,7 +1010,7 @@ api.post('/host/prune-images', async (req, res) => {
   res.json({ ok: r.ok, output: (r.out + r.err).slice(-600) });
 });
 api.post('/host/test-alert', async (req, res) => {
-  await notify('Test alert from DevX Fleet');
+  await notify('Test alert from DevX Harbor');
   res.json({ sent: !!(env.ALERT_WEBHOOK || (env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT)) });
 });
 
@@ -991,6 +1018,40 @@ api.post('/host/test-alert', async (req, res) => {
 /* ---- connections: GitHub App + AI model ---- */
 function wrap(fn) { return async (req, res) => { try { await fn(req, res); } catch (e) { const st = e.status && e.status >= 400 && e.status < 600 ? e.status : 502; problem(res, st === 401 ? 502 : st, e.code || 'failed', 'That did not work', e.message); } }; }
 
+
+/* ---- DevX Harbor ---- */
+const adminOnly = (req, res) => { if (req.allow) { problem(res, 403, 'forbidden', 'Not allowed', 'Only an admin can do that.'); return false; } return true; };
+const hwrap = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { badRequest(res, e.message); } };
+api.get('/harbor/summary', hwrap(async (req, res) => {
+  const mine = harbor.live().filter((a) => seen(req, a.id)); const rows = await Promise.all(mine.map((a) => harbor.project(a)));
+  const scored = rows.filter((r) => r.health.score != null); const open = monitor.incidents.filter((i) => !i.end && seen(req, i.app));
+  res.json({ projects: rows.length, openIncidents: open.length, limitHits: open.filter((i) => i.kind === 'plan').length, avgHealth: scored.length ? Math.round(scored.reduce((s, r) => s + r.health.score, 0) / scored.length) : null, health: Object.fromEntries(rows.map((r) => [r.id, { score: r.health.score, grade: r.health.grade }])) });
+}));
+api.get('/harbor/briefing', hwrap(async (req, res) => res.json({ ...(await harbor.briefing(req.allow)), channels: req.allow ? null : harbor.channelView() })));
+api.post('/harbor/briefing/send', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const r = await harbor.sendBriefing({ force: true }); audit('harbor', null, r.sent ? 'Sent the daily briefing' : `Briefing not sent: ${r.reason}`, r.sent ? 'ok' : 'warn'); res.json(r); }));
+api.get('/harbor/incidents', (req, res) => {
+  const name = Object.fromEntries(registry.apps.map((a) => [a.id, a.name]));
+  res.json({ incidents: monitor.incidents.filter((i) => seen(req, i.app)).slice().sort((a, b) => (!a.end - !b.end) * -1 || b.start - a.start).slice(0, 100).map((i) => ({ ...i, name: name[i.app] || i.app })) });
+});
+api.post('/harbor/incidents/:id/explain', hwrap(async (req, res) => { const i = monitor.incidents.find((x) => x.id === req.params.id && seen(req, x.app)); if (!i) return notFound(res, 'Incident'); await harbor.explain(i); res.json(i); }));
+api.get('/harbor/health', hwrap(async (req, res) => res.json({ projects: await Promise.all(harbor.live().filter((a) => seen(req, a.id)).map((a) => harbor.project(a))) })));
+api.get('/harbor/limits', hwrap(async (req, res) => res.json({ projects: await harbor.limits(req.allow) })));
+api.get('/harbor/settings-check/:id', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const a = harbor.live().find((x) => x.id === req.params.id); if (!a) return notFound(res, 'Project'); res.json(await harbor.settingsCheck(a)); }));
+api.get('/harbor/channels', (req, res) => { if (adminOnly(req, res)) res.json(harbor.channelView()); });
+api.put('/harbor/channels', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; harbor.setChannels(req.body || {}); audit('harbor', null, 'Changed briefing, alert or host settings', 'info'); res.json(harbor.channelView()); }));
+api.post('/harbor/channels/test', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const sent = await harbor.send('Test message from DevX Harbor. Alerts and the daily briefing will arrive here.'); res.json({ sent }); }));
+api.get('/harbor/pages', (req, res) => { if (adminOnly(req, res)) res.json({ pages: harbor.pages(), cron: !!env.CRON_SECRET }); });
+api.post('/harbor/pages', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const p = harbor.savePage(req.body || {}); audit('harbor', null, `Created the status page for ${p.title}`, 'ok'); res.status(201).json(p); }));
+api.put('/harbor/pages/:slug', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const p = harbor.pages().find((x) => x.slug === req.params.slug); if (!p) return notFound(res, 'Page'); res.json(harbor.savePage(req.body || {}, p)); }));
+api.delete('/harbor/pages/:slug', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; harbor.removePage(req.params.slug); audit('harbor', null, 'Removed a client status page', 'info'); res.status(204).end(); }));
+api.post('/harbor/pages/:slug/demo-login', hwrap(async (req, res) => {
+  if (!adminOnly(req, res)) return; const p = harbor.pages().find((x) => x.slug === req.params.slug); if (!p) return notFound(res, 'Page');
+  const base = `${p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20) || 'client'}-demo`; let name = base;
+  for (let n = 2; users.get(name); n++) name = `${base}${n}`;
+  const u = users.create({ name, role: 'member', apps: p.apps, access: 'view' }, new Set(registry.apps.map((a) => a.id)));
+  audit('harbor', null, `Created view-only demo login ${u.name} for ${p.title}`, 'ok'); res.status(201).json(u);
+}));
+api.get('/harbor/report/:slug', (req, res) => { if (!adminOnly(req, res)) return; const d = harbor.report(req.params.slug, String(req.query.month || '')); if (!d) return notFound(res, 'Page'); res.set('Cache-Control', 'no-store').type('text/html').send(reportHtml(d)); });
 
 /* ---- users (admin only; the middleware above already blocks members) ---- */
 const validApps = () => new Set(registry.apps.map((a) => a.id));
@@ -1672,10 +1733,10 @@ const giftTimer = setInterval(() => {
 const stop = () => { monitor.stop(); autopilot.stop(); gitx.stop(); clearInterval(giftTimer); };
 // On Vercel, vercel/index.js passes requests in and the platform owns the socket and the process.
 if (!env.VERCEL) {
-  const server = app.listen(PORT, () => console.log(`DevX Fleet on :${PORT}${DEMO ? ' (DEMO MODE)' : ''}`));
+  const server = app.listen(PORT, () => console.log(`DevX Harbor on :${PORT}${DEMO ? ' (DEMO MODE)' : ''}`));
   const shutdown = () => { stop(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
   process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
 }
 
 const working = () => autopilot.busy();
-export { app, monitor, auth, users, stop, working, github, llm, publicGit, registry };
+export { app, monitor, harbor, auth, users, stop, working, github, llm, publicGit, registry };

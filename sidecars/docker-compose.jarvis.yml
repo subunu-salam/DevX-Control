@@ -1,6 +1,6 @@
-# Jarvis sidecars overlay. Deploy separately from the main stack so the live DevX Fleet
+# Jarvis sidecars overlay. Deploy separately from the main stack so the live DevX Harbor
 # compose stays untouched. Sidecars sit on an INTERNAL network (no internet, no published
-# ports); models are already in the named volumes. DevX Fleet joins this network to call them.
+# ports); models are already in the named volumes. DevX Harbor joins this network to call them.
 #
 # One-time setup:
 #   docker network create --internal jarvis-net

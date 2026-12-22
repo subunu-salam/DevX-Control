@@ -1,4 +1,4 @@
-/* DevX Fleet: "Aurora deck" skin. Loaded after app.css, so it overrides tokens and adds motion + new components. */
+/* DevX Harbor: "Aurora deck" skin. Loaded after app.css, so it overrides tokens and adds motion + new components. */
 :root, :root[data-theme="dark"] {
   --bg: #050f0e; --rail: rgba(9, 26, 25, .66); --panel: rgba(17, 40, 39, .58); --panel-2: rgba(255, 255, 255, .05); --raise: #1a3a38;
   --line: rgba(150, 255, 254, .22); --line-soft: rgba(150, 255, 254, .12);

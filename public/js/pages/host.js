@@ -20,7 +20,7 @@ export function hostPage(ctx) {
       h('dt', {}, 'Host'), h('dd', { class: 'mono' }, x.hostname), h('dt', {}, 'Uptime'), h('dd', {}, fmt.dur(x.uptimeSec * 1000)),
       h('dt', {}, 'Kernel'), h('dd', { class: 'mono' }, x.kernel), h('dt', {}, 'Docker'), h('dd', { class: 'mono' }, x.docker),
       h('dt', {}, 'Images'), h('dd', {}, `${x.images}${x.reclaimable ? `, ${x.reclaimable} reclaimable` : ''}`), h('dt', {}, 'Volumes'), h('dd', {}, x.volumes)));
-    clear(unmanaged).append(x.unmanaged.length ? h('div', { class: 'tbl' }, h('table', {}, h('tbody', {}, x.unmanaged.map((c) => h('tr', {}, h('td', { class: 'mono' }, c.name), h('td', {}, h('span', { class: 'pod', dataset: { s: c.state } }, h('i'), c.state)), h('td', { class: 'muted small' }, 'Not managed here (read only)')))))) : h('div', { class: 'empty' }, 'Every container on this server is managed by DevX Fleet.'));
+    clear(unmanaged).append(x.unmanaged.length ? h('div', { class: 'tbl' }, h('table', {}, h('tbody', {}, x.unmanaged.map((c) => h('tr', {}, h('td', { class: 'mono' }, c.name), h('td', {}, h('span', { class: 'pod', dataset: { s: c.state } }, h('i'), c.state)), h('td', { class: 'muted small' }, 'Not managed here (read only)')))))) : h('div', { class: 'empty' }, 'Every container on this server is managed by DevX Harbor.'));
   }
   load();
   const el = h('div', { class: 'stack' }, h('h1', { class: 'h2', style: { fontSize: '26px' } }, 'Server'),

@@ -69,7 +69,7 @@ export function appPage(ctx) {
       const confirm = h('button', { class: 'btn danger', type: 'button' }, 'Back up and roll back');
       const dlg = h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rollback-title' },
         h('h2', { id: 'rollback-title' }, `Roll back ${app.name}`),
-        h('p', { class: 'muted' }, 'Choose one of the five most recent saved versions. DevX Fleet will back up the current source and local database, rebuild the selected version, preserve the existing Caddy route, and check the app health.'),
+        h('p', { class: 'muted' }, 'Choose one of the five most recent saved versions. DevX Harbor will back up the current source and local database, rebuild the selected version, preserve the existing Caddy route, and check the app health.'),
         select, h('p', { class: 'muted small' }, 'Tracking starts with the current version. New successful deployments add a rollback point automatically; older deployments that were not tracked cannot be reconstructed.'),
         h('div', { class: 'acts' }, cancel, confirm));
       const m = modal(dlg); cancel.addEventListener('click', () => m.close());
@@ -96,7 +96,7 @@ export function appPage(ctx) {
       clear(ctas).append(
         h('a', { class: 'btn primary', href: app.urls[0].url, target: '_blank', rel: 'noopener noreferrer' }, icon('external', 16), h('span', { class: 'lab' }, `Open ${app.urls.length > 1 ? app.urls[0].label : 'site'}`)),
         ...(app.hosted ? [ctx.me?.admin !== false && actionBtn({ ic: 'x', label: 'Stop watching', cls: 'danger', onClick: async () => {
-          if (!(await confirmDialog({ title: `Stop watching ${app.name}?`, body: 'It is removed from DevX Fleet. The app itself and its repo are not touched. You can add it again later.', confirm: 'Stop watching', danger: true }))) return;
+          if (!(await confirmDialog({ title: `Stop watching ${app.name}?`, body: 'It is removed from DevX Harbor. The app itself and its repo are not touched. You can add it again later.', confirm: 'Stop watching', danger: true }))) return;
           try { await api(`/apps/${id}`, { method: 'DELETE', body: { confirm: id } }); toast(`${app.name} removed`, 'ok'); await refresh(); go('/'); } catch (e) { toast(e.message, 'bad'); }
         } })].filter(Boolean) : [
         ...lifecycleButtons(app, async () => { await refresh(); await loadDetail(); }, { sm: false, labels: true }),
@@ -385,7 +385,7 @@ export function appPage(ctx) {
       const conf = h('input', { class: 'field mono', placeholder: `type ${id} to confirm`, 'aria-label': 'Confirm app id', autocomplete: 'off' });
       const row = (k, t1, note) => h('label', { class: 'row', style: { gap: '8px', alignItems: 'flex-start' }, for: `del-${k}` }, opts[k], h('span', {}, t1, h('span', { class: 'muted small' }, ` ${note}`)));
       delBox.append(panel('Delete this app', h('div', { class: 'pad-form stack' },
-        h('p', { class: 'muted small' }, 'Stops and removes the containers and image, removes the Caddy route, and takes it out of DevX Fleet. Your GitHub repo is never touched.'),
+        h('p', { class: 'muted small' }, 'Stops and removes the containers and image, removes the Caddy route, and takes it out of DevX Harbor. Your GitHub repo is never touched.'),
         row('dns', 'Remove its DNS record', '(only if it still points at this server)'), row('folder', 'Delete the app folder on the server', ''), row('data', 'Also delete its data', '(database, volumes and uploads: cannot be undone)'),
         conf, h('div', { class: 'row' }, actionBtn({ ic: 'trash', label: 'Delete app', cls: 'danger', onClick: async () => {
           if (conf.value.trim() !== id) { toast(`Type ${id} to confirm`, 'bad'); return; }

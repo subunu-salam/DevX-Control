@@ -1,5 +1,5 @@
 // Applies the console look as early as possible: color shift, component kit, fine tuning.
-// Persists in localStorage. Does not touch the apps DevX Fleet manages.
+// Persists in localStorage. Does not touch the apps DevX Harbor manages.
 import { SCHEMES, KITS, AXES, CONSOLE_THEMES, normalizeSkin, schemeSpec, buildConsoleCss, recolorCss, activeTheme } from './lib/consolelook.js';
 
 const FILES = ['app', 'fx', 'glass', 'v2', 'space'];

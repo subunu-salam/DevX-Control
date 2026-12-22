@@ -70,7 +70,7 @@ export function fleetPage(ctx) {
   const rad = radar((id) => ctx.go(`/app/${id}`));
   const sceneBox = h('div', { class: 'scene-box' }, rad.el);
   const sceneWrap = h('div', { class: 'scene-wrap hud-frame' },
-    h('span', { class: 'hud-tag corner tl', dataset: { t: 'live' } }, 'YOUR FLEET'), h('span', { class: 'hud-tag corner tr', dataset: { t: 'ok' } }, 'LIVE VIEW'),
+    h('span', { class: 'hud-tag corner tl', dataset: { t: 'live' } }, 'YOUR HARBOR'), h('span', { class: 'hud-tag corner tr', dataset: { t: 'ok' } }, 'LIVE VIEW'),
     sceneBox, h('div', { class: 'scene-cap' }, h('span', {}, 'Ships: your apps'), h('span', {}, 'Further out: slower to answer')));
   const stage = getStage(); stage.show('box'); stage.pick((id) => ctx.go(`/app/${id}`));
   sceneBox.append(stage.el); stage.ready.then((ok) => { if (ok) rad.el.remove(); else stage.el.remove(); });
@@ -101,7 +101,7 @@ export function fleetPage(ctx) {
   function update(f) {
     const s = f.summary;
     clear(banner);
-    if (f.demo) { banner.append(h('div', { class: 'banner demo' }, icon('alert'), h('span', {}, f.apps.some((a) => a.hosted) ? 'Live projects are real: uptime, speed, certificates and commits. Apps marked (sample), and CPU, memory and containers, are simulated until DevX Fleet runs on a server.' : 'Demo mode: this is simulated data. Run DevX Fleet on your server to see the real fleet.'))); const dk = schemePicker({ dock: true }); if (dk && !document.querySelector('.schemes.dock')) document.body.append(dk); }
+    if (f.demo) { banner.append(h('div', { class: 'banner demo' }, icon('alert'), h('span', {}, f.apps.some((a) => a.hosted) ? 'Live projects are real: uptime, speed, certificates and commits. Apps marked (sample), and CPU, memory and containers, are simulated until DevX Harbor runs on a server.' : 'Demo mode: this is simulated data. Run DevX Harbor on your server to see the real fleet.'))); const dk = schemePicker({ dock: true }); if (dk && !document.querySelector('.schemes.dock')) document.body.append(dk); }
     if (f.dockerError) banner.append(h('div', { class: 'banner' }, icon('alert'), h('span', {}, `Cannot reach Docker: ${f.dockerError}. Check that the socket is mounted.`)));
 
     const attention = s.down + s.degraded;

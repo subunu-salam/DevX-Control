@@ -1,4 +1,4 @@
-/* DevX Fleet "Deep Space": clear liquid glass over a nebula and planet horizon. Final skin, loaded last. */
+/* DevX Harbor "Deep Space": clear liquid glass over a nebula and planet horizon. Final skin, loaded last. */
 :root, :root[data-theme="dark"] {
   --bg: #010b0c; --panel: rgba(255, 255, 255, .045); --panel-2: rgba(255, 255, 255, .05); --raise: rgba(255, 255, 255, .09); --inset: rgba(0, 0, 0, .28); --rail: transparent;
   --text: #f1feff; --text-2: #c6ecee; --text-3: #94c9cc;
@@ -325,7 +325,7 @@ dl.kv { padding: 12px 16px 16px; margin: 0; }
 :root[data-theme="light"] .colormenu { background-color: rgba(255, 255, 255, .96); }
 @media (max-width: 900px) { .schemes.dock { display: none; } }
 
-/* ---- console appearance sheet (DevX Fleet itself) ---- */
+/* ---- console appearance sheet (DevX Harbor itself) ---- */
 .look-sheet { width: min(460px, calc(100vw - 20px)); max-height: min(88dvh, 860px); overflow: auto; display: grid; gap: 10px; align-content: start; }
 .look-sheet h2 { font-size: 22px; }
 .look-note { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.4; }

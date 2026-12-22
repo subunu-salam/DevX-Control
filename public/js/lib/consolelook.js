@@ -1,4 +1,4 @@
-// Console look for DevX Fleet itself (not the apps it manages).
+// Console look for DevX Harbor itself (not the apps it manages).
 // Pure data + CSS builder: no DOM, so the browser skin and the tests share it.
 // Color shifts only the lagoon (and older violet) family already in the stylesheets. Status colors stay put.
 // Kit and axis CSS uses fixed tokens only — never raw user strings.

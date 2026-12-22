@@ -28,6 +28,7 @@ import { automationPage } from './pages/automation.js';
 import { ledgerPage } from './pages/ledger.js';
 import { databasesPage } from './pages/mongo.js';
 import { makeSidebar } from './sidebar.js';
+import { briefingPage, incidentsPage, healthPage, limitsPage, settingsCheckPage, clientsPage, wallPage } from './pages/harbor.js';
 import { mountAssistant } from './assistant.js';
 
 const root = document.getElementById('app');
@@ -41,6 +42,13 @@ const NAV = [
   { path: '/create', label: 'Create', icon: 'sparkle', g: 'main', match: (p) => p === '/create' },
   { path: '/design', label: 'Design', icon: 'palette', g: 'main', match: (p) => p === '/design' },
   { path: '/orbit', label: 'Orbit', icon: 'radar', g: 'main', match: (p) => p === '/orbit' || p.startsWith('/orbit/') },
+  { path: '/briefing', label: 'Briefing', icon: 'bell', g: 'harbor', note: 'Today, read aloud', match: (p) => p === '/briefing' },
+  { path: '/incidents', label: 'Incidents', icon: 'alert', pip: 'incidents', g: 'harbor', note: 'Outages and likely cause', match: (p) => p === '/incidents' },
+  { path: '/health', label: 'Health score', icon: 'gauge', g: 'harbor', note: 'One grade per project', match: (p) => p === '/health' },
+  { path: '/limits', label: 'Plan limits', icon: 'layers', g: 'harbor', note: 'Free plans in use', match: (p) => p === '/limits' },
+  { path: '/settings-check', label: 'Settings check', icon: 'scan', g: 'harbor', note: 'Missing environment variables', match: (p) => p === '/settings-check' },
+  { path: '/clients', label: 'Client pages', icon: 'globe', g: 'harbor', note: 'Status pages, reports, demo logins', match: (p) => p === '/clients' },
+  { path: '/wall', label: 'TV wall', icon: 'grid', g: 'harbor', note: 'Full-screen office display', match: (p) => p === '/wall' },
   { path: '/databases', label: 'Databases', icon: 'db', g: 'system', note: 'Browse and edit MongoDB', match: (p) => p === '/databases' },
   { path: '/users', label: 'Users', icon: 'user', g: 'system', note: 'Who can see which project', match: (p) => p === '/users' },
   { path: '/connections', label: 'Connections', icon: 'key', g: 'system', note: 'GitHub and AI model', match: (p) => p === '/connections' },
@@ -53,13 +61,13 @@ const NAV = [
   { path: '/ledger', label: 'Ledger', icon: 'activity', g: 'system', note: 'Reports and Nexus status', match: (p) => p === '/ledger' },
   { path: '/automation', label: 'Automation', icon: 'gauge', g: 'system', note: 'Orbit switches, all off', match: (p) => p === '/automation' },
 ];
-const ADMIN_ONLY = new Set(['/connections', '/databases', '/vault', '/host', '/users', '/onboard', '/create']);
+const ADMIN_ONLY = new Set(['/settings-check', '/clients', '/connections', '/databases', '/vault', '/host', '/users', '/onboard', '/create']);
 let MAIN = [], SYSTEM = [];
 const me = { admin: true, operate: true };
 function applyRole(s) {
   me.admin = s.role === 'admin'; me.operate = me.admin || s.access === 'operate';
   const vis = (n) => me.admin || !ADMIN_ONLY.has(n.path);
-  MAIN = NAV.filter((n) => n.g === 'main' && vis(n)); SYSTEM = NAV.filter((n) => n.g === 'system' && vis(n));
+  MAIN = NAV.filter((n) => n.g === 'main' && vis(n)); SYSTEM = NAV.filter((n) => (n.g === 'system' || n.g === 'harbor') && vis(n));
 }
 applyRole({ role: 'admin' });
 const dockList = () => ['/', '/pipeline', '/onboard', '/reviews'].filter((p) => me.admin || p !== '/onboard');
@@ -129,7 +137,7 @@ function buildShell() {
   document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu) { closeMenu(); sysBtn.focus(); } });
   const pill = h('nav', { class: 'pill', 'aria-label': 'Main' },
-    h('a', { class: 'brand', href: '#/', 'aria-label': 'DevX Fleet home' }, h('span', { class: 'logo' }, flagMark()), h('span', { class: 'wm' }, h('b', {}, 'DEVX'), h('small', {}, 'FLEET'))),
+    h('a', { class: 'brand', href: '#/', 'aria-label': 'DevX Harbor home' }, h('span', { class: 'logo' }, flagMark()), h('span', { class: 'wm' }, h('b', {}, 'DEVX'), h('small', {}, 'HARBOR'))),
     h('div', { class: 'nvs' }, MAIN.map((n) => navBtn(n)), sysWrap),
     h('span', { class: 'vr' }),
     live,
@@ -173,6 +181,7 @@ function paintChrome() {
   set('fleet', f ? f.summary.down + f.summary.degraded : 0);
   set('updates', f ? f.apps.filter((a) => a.behind > 0).length : 0);
   set('reviews', f?.summary.reviews || 0);
+  set('incidents', f?.summary.incidents || 0);
   const p = route();
   shell.el.querySelectorAll('[data-path]:not(.sb-btn)').forEach((b) => { const n = NAV.find((x) => x.path === b.dataset.path); if (n.match(p)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const inSys = SYSTEM.some((n) => n.match(p) ) || p === '/onboard' || p === '/studio' && false;
@@ -201,7 +210,14 @@ function renderPage() {
     const app = state.fleet.apps.find((a) => a.id === m[1]);
     if (!app) { toast('That app does not exist', 'bad'); return go('/'); }
     page = appPage({ ...ctx, id: m[1], tab: m[2] || 'overview' });
-  } else if (p === '/pipeline') page = pipelinePage(ctx);
+  } else if (p === '/briefing') page = briefingPage(ctx);
+  else if (p === '/incidents') page = incidentsPage(ctx);
+  else if (p === '/health') page = healthPage(ctx);
+  else if (p === '/limits') page = limitsPage(ctx);
+  else if (p === '/settings-check') page = settingsCheckPage(ctx);
+  else if (p === '/clients') page = clientsPage(ctx);
+  else if (p === '/wall') page = wallPage(ctx);
+  else if (p === '/pipeline') page = pipelinePage(ctx);
   else if (p === '/onboard') page = onboardPage(ctx);
   else if (p === '/studio') page = studioPage(ctx);
   else if (p === '/create') page = createPage(ctx);
@@ -222,7 +238,7 @@ function renderPage() {
   else { crumbs([{ label: 'Overview' }]); page = fleetPage(ctx); }
   state.page = page;
   clear(shell.main).append(page.el);
-  document.title = `${page.title || 'Fleet'} · DevX Fleet`;
+  document.title = `${page.title || 'Overview'} · DevX Harbor`;
   paintChrome();
   window.scrollTo(0, 0);
   motion.page(shell.main); motion.decode(shell.main);

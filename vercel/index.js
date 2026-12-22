@@ -26,7 +26,8 @@ const at = (f) => path.join(dir, f);
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const hasStore = () => !!(env.BLOB_READ_WRITE_TOKEN || env.BLOB_STORE_ID || env.STATE_STORE);
 
-let cur = null; let boot = null; let reloads = 0; let demo = null; let jobsPending = () => false;
+let cur = null; let boot = null; let lastKept = Date.now();
+let reloads = 0; let demo = null; let jobsPending = () => false;
 let state = null; let storage = 'off'; let active = 0; let syncing = null; let checked = 0; let saving = Promise.resolve();
 
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(at(f), 'utf8')); } catch { return null; } };
@@ -163,10 +164,12 @@ export default async function handler(req, res) {
     }
     // Timers pause while a copy is idle, so refresh before answering if the last sample is old.
     if (Date.now() - cur.monitor.lastTick > 20000) await cur.monitor.tick();
+    if (cur.monitor.pending.size) later(Promise.allSettled([...cur.monitor.pending])); // alerts finish after the reply
+    if (state && Date.now() - lastKept > 600000 && cur.monitor.lastTick > lastKept) { lastKept = Date.now(); later(save()); } // uptime history and incidents outlive this copy
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !url.startsWith('/preview/')) saveBeforeReply(req, res);
     cur.app.handle(req, res);
   } catch (e) {
     console.error('startup failed:', e.message);
-    res.statusCode = 503; res.setHeader('Content-Type', 'text/plain'); res.end('DevX Fleet is not configured yet. Check the deployment logs.');
+    res.statusCode = 503; res.setHeader('Content-Type', 'text/plain'); res.end('DevX Harbor is not configured yet. Check the deployment logs.');
   }
 }

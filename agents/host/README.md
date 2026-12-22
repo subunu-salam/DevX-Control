@@ -1,6 +1,6 @@
 # DevX Host Agent
 
-Runs on each infrastructure host (Linux/macOS/Windows via Node 20+). Reports metrics, Docker inventory, processes, container logs (on demand), and local HTTP discovery to DevX Fleet. The iPhone app never invents this data.
+Runs on each infrastructure host (Linux/macOS/Windows via Node 20+). Reports metrics, Docker inventory, processes, container logs (on demand), and local HTTP discovery to DevX Harbor. The iPhone app never invents this data.
 
 ## First-time enroll (admin on Control)
 

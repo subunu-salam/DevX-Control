@@ -1,6 +1,6 @@
 # Codex and installed-skill reference index
 
-This file inventories skill names installed in the owner's Codex/Claude environment (snapshot 2026-10-28). Names are references only: the DevX Fleet container cannot execute those local SKILL.md files as tools. Applicable workflow principles are distilled into engineering-playbook.md.
+This file inventories skill names installed in the owner's Codex/Claude environment (snapshot 2026-10-28). Names are references only: the DevX Harbor container cannot execute those local SKILL.md files as tools. Applicable workflow principles are distilled into engineering-playbook.md.
 
 - about-page
 - access-protected-vercel-deployment

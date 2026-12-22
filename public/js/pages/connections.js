@@ -58,7 +58,7 @@ export function connectionsPage(ctx) {
     const save = (p, body, clearFns) => async () => { try { const r = await api(`/connections/dns/${p}`, { method: 'PUT', body }); forgetDomains(); toast(`${p === 'cloudflare' ? 'Cloudflare' : 'GoDaddy'} connected`, 'ok'); clearFns.forEach((f) => { f.value = ''; }); load(); return r; } catch (e) { toast(e.message, 'bad'); } };
     const off = (p) => actionBtn({ ic: 'x', label: 'Disconnect', cls: 'danger', onClick: async () => { if (!(await confirmDialog({ title: `Disconnect ${p}?`, body: 'Existing DNS records stay as they are. New apps will not get records automatically.', confirm: 'Disconnect', danger: true }))) return; await api(`/connections/dns/${p}`, { method: 'DELETE' }); load(); } });
     return h('section', { class: 'panel hud' }, head('Domains and DNS', tag(have.cloudflare || have.godaddy ? 'ok' : 'warn', have.cloudflare || have.godaddy ? 'connected' : 'optional')), h('div', { class: 'pad-form stack' },
-      h('p', { class: 'muted' }, 'Connect Cloudflare and/or GoDaddy. When you onboard an app, DevX Fleet suggests a URL on one of your domains, creates the DNS record that points it at this server, and adds the Caddy route and HTTPS certificate.'),
+      h('p', { class: 'muted' }, 'Connect Cloudflare and/or GoDaddy. When you onboard an app, DevX Harbor suggests a URL on one of your domains, creates the DNS record that points it at this server, and adds the Caddy route and HTTPS certificate.'),
       list,
       h('div', { class: 'cols eq' },
         h('div', { class: 'stack' }, h('b', {}, 'Cloudflare'), h('p', { class: 'muted small' }, 'My Profile, API Tokens, Create Token. Permissions: Zone Read and DNS Edit, on the zones you want to use.'), cfTok,

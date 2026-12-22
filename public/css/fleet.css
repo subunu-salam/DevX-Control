@@ -1,4 +1,4 @@
-/* DevX Fleet: the same layout as DevX Control in its own colours. Loaded last, and kept small on purpose:
+/* DevX Harbor: the same layout as DevX Control in its own colours. Loaded last, and kept small on purpose:
    type, the yellow action colour, the flag, and the 3D harbour box (js/world.js). Everything else is the shared console. */
 @font-face { font-family: "Archivo"; src: url("/fonts/archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 :root, :root[data-theme="dark"], :root[data-theme="light"] { --f-display: "Archivo", system-ui, sans-serif; --f-body: "Archivo", system-ui, sans-serif; --go: #ffc53d; --go-2: #ff9f3d; --go-ink: #2b1a00; }

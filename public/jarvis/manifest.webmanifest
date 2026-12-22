@@ -1,7 +1,7 @@
 {
   "name": "Jarvis",
   "short_name": "Jarvis",
-  "description": "Voice operator for DevX Fleet",
+  "description": "Voice operator for DevX Harbor",
   "start_url": "/jarvis",
   "scope": "/jarvis",
   "display": "standalone",

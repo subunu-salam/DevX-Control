@@ -30,7 +30,7 @@ export function loginView({ demo, onDone }) {
   const el = h('div', { class: 'login' }, bg,
     h('div', { class: 'card' },
       h('div', { class: 'logo-mark' }, flagMark()),
-      h('h1', {}, 'DevX Fleet'),
+      h('h1', {}, 'DevX Harbor'),
       h('p', { class: 'lede' }, demo ? 'Live status for your projects, with sample apps to try things on.' : 'Every platform you run, one sign-in away.'),
       form));
   const stage = getStage(); bg.append(stage.el); stage.show('login');

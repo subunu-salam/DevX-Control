@@ -50,12 +50,12 @@ export function openAppearance() {
   if (!S || document.querySelector('.look-sheet')) return;
   const body = h('div', { class: 'look-body' });
   const sheet = h('div', {
-    class: 'dialog sheet look-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'DevX Fleet appearance',
+    class: 'dialog sheet look-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'DevX Harbor appearance',
   },
   h('div', { class: 'row', style: { alignItems: 'center', gap: '8px' } },
     h('h2', { id: 'look-title', class: 'grow', style: { margin: 0 } }, 'Console look'),
     h('button', { class: 'btn sm icon ghost', type: 'button', 'aria-label': 'Close', onclick: () => m.close() }, icon('x', 16))),
-  h('p', { class: 'look-note' }, 'Colors, component themes and kits for DevX Fleet itself. Apps you manage keep their own look.'),
+  h('p', { class: 'look-note' }, 'Colors, component themes and kits for DevX Harbor itself. Apps you manage keep their own look.'),
   body);
   sheet.setAttribute('aria-labelledby', 'look-title');
 

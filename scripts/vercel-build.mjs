@@ -40,7 +40,7 @@ const headers = {
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'Cross-Origin-Opener-Policy': 'same-origin',
 };
-json(path.join(out, 'config.json'), { version: 3, routes: [
+json(path.join(out, 'config.json'), { version: 3, crons: [{ path: '/cron/daily', schedule: '30 2 * * *' }], routes: [
   { src: '/(?!preview/|api/|themes/|whatsnew/).*', headers, continue: true },
   { handle: 'filesystem' },
   { src: '/.*', dest: '/server' },

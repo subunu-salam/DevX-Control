@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs DevX Fleet with Docker on Linux or macOS.   Run: bash install.sh
+# Installs DevX Harbor with Docker on Linux or macOS.   Run: bash install.sh
 # Optional: DOMAIN=panel.example.com bash install.sh   (adds it to an existing Caddy container, if you run one)
 # No Docker? Use the native route instead:  npm run setup && npm start   (works on Windows too, see README)
 set -euo pipefail

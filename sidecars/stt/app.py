@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DevX Fleet — Jarvis STT sidecar (faster-whisper).
+DevX Harbor — Jarvis STT sidecar (faster-whisper).
 
 Zero web-framework: Python stdlib http.server only. Accepts audio in mp4/webm/wav/ogg
 (iPhone Safari records audio/mp4), transcodes to 16 kHz mono wav with ffmpeg, then

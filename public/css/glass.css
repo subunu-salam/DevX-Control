@@ -1,4 +1,4 @@
-/* DevX Fleet: "Sentinel" skin. Loaded last. Cyber glass HUD: floating pill nav, corner-bracket panels, mono tags.
+/* DevX Harbor: "Sentinel" skin. Loaded last. Cyber glass HUD: floating pill nav, corner-bracket panels, mono tags.
    Overrides tokens from app.css/fx.css and adds the Autopilot, Reviews, Onboard and Studio components. */
 :root, :root[data-theme="dark"] {
   --bg: #02060d; --rail: rgba(8, 18, 32, .6); --panel: rgba(9, 22, 38, .56); --panel-2: rgba(110, 205, 255, .06); --raise: #0d2136;

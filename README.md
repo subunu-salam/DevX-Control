@@ -1,8 +1,22 @@
-# DevX Fleet
+# DevX Harbor
 
-DevX Fleet is its own setup, separate from DevX Control: own branch (`fleet`), own Vercel project, own keys, own private storage and own users. Nothing you change in one shows up in the other.
+DevX Harbor is its own setup, separate from DevX Control: own branch (`fleet`), own Vercel project, own keys, own private storage and own users. Nothing you change in one shows up in the other.
 
 **Keys.** `.env.example` lists every setting with dummy values. `npm run keys` makes a private `.env` from it with new random keys. Never commit that file: this repo is public. On Vercel the same names go under Settings, Environment Variables.
+
+## What Harbor adds
+
+The Harbor section in the menu has the parts DevX Control does not:
+
+- **Briefing.** Every morning at about 8:00 IST (a Vercel cron on `/cron/daily`) Harbor sends one message to Telegram or a webhook: what is down, what is slow, certificates running out, updates waiting. The page can also read it aloud.
+- **Incidents.** When a live project stops answering, Harbor opens an incident, works out a likely cause (a plan limit, a crash, a recent commit, DNS, an expired certificate, a sleeping free server) and puts the cause and what to do in the alert. Recovery closes it.
+- **Health score.** One grade per project from uptime, speed, certificate, incidents and open code findings. Parts with no data are left out.
+- **Plan limits.** Reads each repo to find the outside services it depends on (Turso, Atlas, Neon, Supabase, Upstash and others), links to their usage pages, and flags the one that is breaking a site.
+- **Settings check.** Lists environment variables the code reads but the host is missing, using a read-only Vercel token or Render key saved (encrypted) on the page.
+- **Client pages.** A public status page per client at `/status/<code>` with only their projects, a monthly report to save as PDF, and a view-only demo login.
+- **TV wall.** A full-screen office view: harbour, big tiles, IST clock and a red ticker when something breaks.
+
+Checks run when someone has Harbor open. For alerts within minutes at other times, point a free uptime pinger at `/cron/check` with `Authorization: Bearer <CRON_SECRET>`.
 
 **Look.** Same layout and pages as DevX Control. Its own colours, type, logo and light theme are in `public/css/fleet.css`, loaded last.
 
@@ -14,7 +28,7 @@ One dashboard for every DevX app: live status, start/stop/restart, logs, databas
 
 ## Install (any OS)
 
-DevX Fleet has no npm dependencies. It needs **Node 20+** and, to manage containers, **Docker** (Docker Desktop on Windows and macOS).
+DevX Harbor has no npm dependencies. It needs **Node 20+** and, to manage containers, **Docker** (Docker Desktop on Windows and macOS).
 
 | System | Command |
 |---|---|
@@ -46,7 +60,7 @@ What works there without a server: public repos (Studio, repo scans, Autopilot's
 Anything that runs `git` or `docker` (onboarding a repo, Autopilot fixes, real deploys) needs a server.
 
 ## Features
-- **Fleet:** radar, health, CPU/memory, response history, start/stop/restart per app.
+- **Overview:** radar, health, CPU/memory, response history, start/stop/restart per app.
 - **Database tab:** tables, search, sort, edit cells (double-click), add/edit/delete rows, CSV export, SQL console (read-only unless you turn on "Allow changes"). Postgres and SQLite apps. Tables without a primary key are read-only in the grid.
 - **Updates:** latest GitHub commit per app (newest first), what is pending, Pull and deploy, Pull all. **Auto-pull is off for every app** until you switch it on; it only fast-forwards and skips an app with uncommitted changes on the server. GitHub is checked every `GIT_CHECK_MIN` minutes (default 5).
 - **Vault:** save your own logins and API keys per app, encrypted (AES-256-GCM) with `VAULT_KEY`. Each reveal is logged.

@@ -1,4 +1,4 @@
-/* DevX Fleet - tokens first, then base, layout, components, pages. */
+/* DevX Harbor - tokens first, then base, layout, components, pages. */
 :root, :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #05141a; --rail: #071a21; --panel: #0a2029; --panel-2: #0f2c37; --raise: #143644;
