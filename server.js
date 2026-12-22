@@ -218,7 +218,7 @@ app.get('/status/:slug', (req, res) => {
 const cronOk = (req) => !!env.CRON_SECRET && (req.headers.authorization === `Bearer ${env.CRON_SECRET}` || req.query.key === env.CRON_SECRET);
 app.get('/cron/check', async (req, res) => {
   if (!cronOk(req)) return res.status(401).json({ error: 'Not allowed' });
-  await monitor.tick(); hm.beat(String(req.query.from || 'outside pinger').slice(0, 40), req); await Promise.allSettled([...monitor.pending]);
+  await monitor.tick({ wait: true }); hm.beat(String(req.query.from || 'outside pinger').slice(0, 40), req); await Promise.allSettled([...monitor.pending]);
   res.json({ ok: true, down: registry.apps.filter((a) => ['down', 'crashing'].includes(monitor.status[a.id])).map((a) => a.id) });
 });
 /** The link in a Harbormaster WhatsApp alert: no sign-in, the signature proves who it was sent to. */
