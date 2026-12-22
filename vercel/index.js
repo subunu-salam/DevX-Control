@@ -160,14 +160,14 @@ export default async function handler(req, res) {
     if (state) {
       const seen = +(/(?:^|;\s*)dc_v=(\d+)/.exec(req.headers.cookie || '')?.[1] || 0);
       const watching = /^\/api\/v1\/(autopilot|reviews)(\/|$)/.test(url) && Date.now() - checked > 10000; // a scan may be running in another copy
-      const writes = url.startsWith('/cron/') || url.startsWith('/ack/'); // watch and acknowledge must see the latest alerts, or two copies could both wake people
-      if (req.method === 'GET' && (watching || writes || url === '/api/v1/session')) { checked = Date.now(); await sync(); } else if (seen > state.version) await sync(); // newer data exists, or a page was just opened
+      const writes = url.startsWith('/cron/') || url.startsWith('/ack/') || url.startsWith('/tg/'); // watch, acknowledge and team chat must see the latest alerts, or two copies could both wake people
+      if (writes || (req.method === 'GET' && (watching || url === '/api/v1/session'))) { checked = Date.now(); await sync(); } else if (seen > state.version) await sync(); // newer data exists, or a page was just opened
     }
     // Timers pause while a copy is idle, so refresh before answering if the last sample is old.
     if (Date.now() - cur.monitor.lastTick > 20000) await cur.monitor.tick();
     if (cur.monitor.pending.size) later(Promise.allSettled([...cur.monitor.pending]).then(save)); // alerts finish after the reply, then are saved so no other copy repeats them
     if (state && Date.now() - lastKept > 600000 && cur.monitor.lastTick > lastKept) { lastKept = Date.now(); later(save()); } // uptime history and incidents outlive this copy
-    if ((!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !url.startsWith('/preview/')) || url.startsWith('/cron/') || url.startsWith('/ack/')) saveBeforeReply(req, res);
+    if ((!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !url.startsWith('/preview/')) || url.startsWith('/cron/') || url.startsWith('/ack/') || url.startsWith('/tg/')) saveBeforeReply(req, res);
     cur.app.handle(req, res);
   } catch (e) {
     console.error('startup failed:', e.message);

@@ -363,3 +363,10 @@ main.pg-in { perspective: 1600px; perspective-origin: 50% 0; }
 main.pg-in > * { animation: pg-swing .62s cubic-bezier(.16, .84, .24, 1) both; transform-origin: 50% 0; }
 @keyframes pg-swing { from { opacity: 0; transform: translateY(26px) translateZ(-120px) rotateX(9deg); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { main.pg-in > * { animation: none; } }
+/* team chat setup */
+.hm-tok { display: flex; gap: 8px; margin-top: 8px; } .hm-tok .field { flex: 1; min-width: 0; }
+.hm-code { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .hm-code code { font-size: 15px; padding: 6px 10px; border-radius: 6px; background: var(--inset); border: 1px solid var(--line); color: var(--brass); }
+.hm-linked { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 12px 14px; border-radius: var(--r-inner); border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--line)); background: color-mix(in srgb, var(--ok) 6%, var(--panel)); }
+.hm-linked > div:nth-child(2) { display: grid; } .hm-lamp.sm { width: 30px; height: 30px; } .hm-lamp.sm i { width: 10px; height: 10px; }
+.hm-step .btn { margin-top: 8px; }
+@media (max-width: 720px) { .hm-linked { grid-template-columns: auto 1fr; } .hm-linked .row { grid-column: 1 / -1; } }

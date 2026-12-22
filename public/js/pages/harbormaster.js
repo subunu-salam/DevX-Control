@@ -1,5 +1,5 @@
 // Harbormaster: the always-on watch. Who is on call, which projects wake people, and a log of every check.
-import { h, clear, icon, fmt, toast, confirmDialog, actionBtn } from '../ui.js';
+import { h, clear, icon, fmt, toast, confirmDialog, actionBtn, copy } from '../ui.js';
 import { api } from '../api.js';
 
 const panel = (title, right, ...kids) => h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h2', {}, title), h('span', { class: 'grow' }), right || ''), h('div', { class: 'hm-body' }, ...kids));
@@ -7,18 +7,20 @@ const LOG_ICON = { alert: 'alert', repeat: 'bell', ack: 'check', recovered: 'shi
 
 export function harbormasterPage(ctx) {
   ctx.crumbs([{ label: 'Harbor' }, { label: 'Harbormaster' }]);
-  const top = h('section', { class: 'hm-top' }); const people = h('div'); const rules = h('div'); const outside = h('div'); const log = h('ol', { class: 'hm-log' }); const sends = h('div');
+  const top = h('section', { class: 'hm-top' }); const crew = h('div'); const people = h('div'); const rules = h('div'); const outside = h('div'); const log = h('ol', { class: 'hm-log' }); const sends = h('div');
   const el = h('div', { class: 'stack hm' },
     h('header', { class: 'page-head' }, h('div', {}, h('div', { class: 'hud-eyebrow' }, 'Always-on watch'), h('h1', {}, 'Harbormaster'), h('p', { class: 'lede' }, 'Checks every live project around the clock, even when nobody has Harbor open. When one goes down it looks again to be sure, then sends the on-call list a WhatsApp message with the likely cause. Critical projects repeat until someone taps "I am on it".'))),
     top,
     h('div', { class: 'hm-cols' },
       panel('On call', null, people),
       panel('Who gets woken, and how often', null, rules)),
+    panel('Team chat on Telegram', null, crew),
     panel('Outside watch', h('a', { class: 'btn sm', href: 'https://github.com/new', target: '_blank', rel: 'noopener noreferrer' }, 'New GitHub repo', icon('external', 12)), outside),
     h('div', { class: 'hm-cols' }, panel('Watch log', null, log), panel('WhatsApp deliveries', null, sends)));
 
   let v = null;
-  async function load() { try { v = await api('/harbor/master'); paint(); } catch (e) { clear(top).append(h('div', { class: 'banner bad' }, e.message)); } }
+  let t = null;
+  async function load() { try { [v, t] = await Promise.all([api('/harbor/master'), api('/harbor/teamchat').catch(() => null)]); paint(); paintCrew(); } catch (e) { clear(top).append(h('div', { class: 'banner bad' }, e.message)); } }
 
   function paint() {
     const age = v.beat ? Date.now() - v.beat.t : null;
@@ -72,6 +74,24 @@ export function harbormasterPage(ctx) {
     // log and deliveries
     clear(log).append(...(v.log.length ? v.log.slice(0, 60).map((x) => h('li', { dataset: { k: x.kind, l: x.level || '' } }, h('span', { class: 'hm-li' }, icon(LOG_ICON[x.kind] || 'activity', 14)), h('time', { title: new Date(x.t).toLocaleString() }, fmt.ago(x.t)), h('span', {}, x.msg))) : [h('li', { class: 'none' }, h('span', {}, 'Nothing yet. The first outside check will appear here.'))]));
     clear(sends).append(v.sent.length ? h('ul', { class: 'hm-sends' }, ...v.sent.map((x) => h('li', {}, h('span', { class: `chip ${x.ok ? 'ok' : 'bad'}` }, x.ok ? 'Delivered' : `Failed${x.status ? ` (${x.status})` : ''}`), h('b', {}, x.to), h('time', {}, fmt.ago(x.t))))) : h('p', { class: 'muted small' }, 'No WhatsApp messages sent yet.'));
+  }
+  function paintCrew() {
+    if (!t) { clear(crew).append(h('p', { class: 'muted small' }, 'Team chat is not available.')); return; }
+    const step = (n, done, title, ...body) => h('div', { class: `hm-step ${done ? 'done' : ''}` }, h('b', {}, done ? '✓' : String(n)), h('div', {}, h('strong', {}, title), ...body));
+    const tok = h('input', { class: 'field', type: 'password', autocomplete: 'off', placeholder: t.token ? 'Saved. Paste a new one to replace it' : '123456789:AA... from @BotFather' });
+    const saveTok = actionBtn({ ic: 'check', label: 'Save token', sm: true, onClick: async () => { if (!tok.value) return; try { await api('/harbor/channels', { method: 'PUT', body: { telegramToken: tok.value } }); tok.value = ''; toast('Bot token saved', 'ok'); load(); } catch (e) { toast(e.message, 'bad'); } } });
+    const connect = actionBtn({ ic: 'bolt', label: t.connected ? 'Reconnect' : 'Connect the bot', cls: 'primary', sm: true, disabled: !t.token, onClick: async () => { try { t = await api('/harbor/teamchat/connect', { method: 'POST' }); toast(`Connected @${t.bot}`, 'ok'); paintCrew(); } catch (e) { toast(e.message, 'bad'); } } });
+    const code = t.linkCode ? `/link ${t.linkCode}` : null;
+    clear(crew).append(
+      h('p', { class: 'muted small' }, 'Harbor joins your team group as a member. Each outage becomes its own thread with the likely cause and an "I\'m on it" button, recoveries come with a short write-up, and anyone can ask /status, /incidents, /briefing or /oncall. Free, no extra server.'),
+      t.chat ? h('div', { class: 'hm-linked' }, h('span', { class: 'hm-lamp sm' }, h('i')), h('div', {}, h('b', {}, `Linked to ${t.chat.title}`), h('span', { class: 'muted small' }, `@${t.bot} posts outages, recoveries, the morning briefing and waiting reviews there.${t.ai ? ' Questions go to the AI model.' : ' Connect an AI model to let it answer free questions too.'}`)),
+        h('div', { class: 'row' }, actionBtn({ ic: 'bolt', label: 'Send a test', sm: true, onClick: async () => { try { await api('/harbor/teamchat/test', { method: 'POST' }); toast('Sent to the group', 'ok'); } catch (e) { toast(e.message, 'bad'); } } }),
+          actionBtn({ ic: 'x', label: 'Disconnect', sm: true, cls: 'danger', onClick: async () => { if (await confirmDialog({ title: 'Disconnect the team chat?', body: 'Harbor stops posting to the group and ignores its messages. WhatsApp alerts keep working.', confirm: 'Disconnect', danger: true })) { t = await api('/harbor/teamchat', { method: 'DELETE' }); paintCrew(); } } })))
+        : h('div', { class: 'hm-steps' },
+          step(1, t.token, 'Create the bot', h('p', {}, 'In Telegram, open ', h('a', { href: 'https://t.me/BotFather', target: '_blank', rel: 'noopener noreferrer' }, '@BotFather'), ', send /newbot, pick a name such as DevX Harbor, and paste the token here.'), h('div', { class: 'hm-tok' }, tok, saveTok)),
+          step(2, t.connected, 'Connect it to Harbor', h('p', {}, 'Harbor tells Telegram where to deliver the group\'s messages.'), connect),
+          step(3, false, 'Link your team group', h('p', {}, 'Add the bot to the group, then send this message there:'), code ? h('div', { class: 'hm-code' }, h('code', {}, code), h('button', { class: 'btn sm', type: 'button', onclick: () => copy(code, 'Copied') }, icon('copy', 14), 'Copy')) : h('p', { class: 'muted small' }, 'The code appears after step 2.'))),
+      h('details', { class: 'hm-how' }, h('summary', {}, 'What the team can type in the group'), h('ol', {}, h('li', {}, h('code', {}, '/status'), ' or ', h('code', {}, '/status localink'), ': how projects are doing'), h('li', {}, h('code', {}, '/incidents'), ': open and recent outages'), h('li', {}, h('code', {}, '/briefing'), ': today\'s summary'), h('li', {}, h('code', {}, '/ack'), ': take the open outage (stops WhatsApp reminders and tells the others)'), h('li', {}, h('code', {}, '/oncall'), ': who gets woken'), h('li', {}, 'Mention the bot with a question, for example "@devx_harbor_bot why is LocaLink down?"'))));
   }
   load(); const timer = setInterval(load, 30000);
   return { el, title: 'Harbormaster', destroy() { clearInterval(timer); } };

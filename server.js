@@ -13,6 +13,7 @@ import { makeUsers, MIN_PASSWORD } from './lib/users.js';
 import { Monitor } from './lib/monitor.js';
 import { makeHarbor } from './lib/harbor.js';
 import { makeHarbormaster } from './lib/harbormaster.js';
+import { makeTeamChat } from './lib/teamchat.js';
 import { ackHtml } from './lib/harborpages.js';
 import { statusHtml, reportHtml } from './lib/harborpages.js';
 import { makeOps } from './lib/ops.js';
@@ -75,9 +76,9 @@ const registry = loadRegistry(env.APPS_JSON || path.join(here, 'apps.json'), APP
 if (env.SERVER_IP) registry.serverIp = env.SERVER_IP;
 
 /* ---------------------------- alerts ---------------------------- */
-let harbor = null; // set below; alerts go through DevX Harbor's channels (saved in the app or set on the host)
+let harbor = null; let tc = null; // set below; alerts go through DevX Harbor's channels (saved in the app or set on the host)
 async function notify(text) {
-  if (harbor) return harbor.send(text);
+  if (harbor) return harbor.send(text, { telegram: !(tc?.linked() && /^(ALERT|RECOVERED)/.test(text)) }); // the team group gets its own war-room thread instead
   const jobs = [];
   if (env.ALERT_WEBHOOK) jobs.push(fetch(env.ALERT_WEBHOOK, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, content: text }), signal: AbortSignal.timeout(8000) }));
   if (env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT)
@@ -117,7 +118,11 @@ const autopilot = makeAutopilot({ registry, github, llm, ops, monitor, dataDir: 
 harbor = makeHarbor({ dataDir: DATA_DIR, key: env.VAULT_KEY || secret, publicGit, monitor, registry, autopilot, gitx, notify });
 monitor.explain = (inc) => harbor.explain(inc);
 const hm = makeHarbormaster({ dataDir: DATA_DIR, key: env.VAULT_KEY || secret, monitor, registry, base: () => env.PUBLIC_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '') });
-monitor.onOpen = (inc) => hm.onOpen(inc); monitor.onClose = (inc) => hm.onClose(inc); monitor.afterTick = () => hm.sweep();
+tc = makeTeamChat({ dataDir: DATA_DIR, harbor, hm, monitor, registry, autopilot, llm, base: () => env.PUBLIC_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '') });
+// the team group hears about an outage only once Harbormaster's second look confirms it
+monitor.onOpen = async (inc) => { await hm.onOpen(inc); if (hm.isOpen(inc.id)) await tc.onOpen(inc); };
+monitor.onClose = (inc) => Promise.allSettled([hm.onClose(inc), tc.onClose(inc)]);
+monitor.afterTick = () => Promise.allSettled([hm.sweep(), tc.sweep()]);
 const upgrades = makeUpgrades({ registry, llm, dataDir: DATA_DIR, autopilot, audit: (id, msg, level = 'info') => monitor.event('autopilot', id, msg, level) });
 const themes = themeLib.makeThemes({ dataDir: DATA_DIR });
 const lab = labLib.makeThemeLab({ dataDir: DATA_DIR, themes });
@@ -221,6 +226,10 @@ app.get('/ack/:inc/:cid/:sig', async (req, res) => {
   const r = await hm.ack(req.params.inc, req.params.cid, req.params.sig);
   res.status(r.ok ? 200 : 404).set('Cache-Control', 'no-store').type('text/html').send(ackHtml(r));
 });
+/** Telegram delivers the team group's messages and button presses here; the secret header proves it is Telegram. */
+app.post('/tg/hook', async (req, res) => {
+  try { const r = await tc.handle(req.body || {}, req.headers['x-telegram-bot-api-secret-token']); res.status(r.status || 200).json({ ok: r.ok }); } catch (e) { console.error('team chat:', e.message); res.json({ ok: false }); }
+});
 app.get('/cron/daily', async (req, res) => {
   if (!cronOk(req)) return res.status(401).json({ error: 'Not allowed' });
   await monitor.tick(); await Promise.allSettled([...monitor.pending]); await monitor.checkCerts().catch(() => {});
@@ -275,7 +284,7 @@ api.use(auth.middleware);
 /* ---- who may touch what ----
    admin: everything. member: only the projects they were given; read-only unless "operate"; never the server, connections,
    vault, onboarding, database contents or user management. Enforced here, so the UI hiding things is only a courtesy. */
-const MEMBER_BLOCKED = [/^\/harbor\/(channels|pages|report|settings-check|briefing\/send|master)(\/|$)/, /^\/(hosted|connections|setup|github|dns|host|onboard|users|credentials|creator|mongo)(\/|$)/, /^\/autopilot\/(config|floors)/, /^\/updates\/check$/, /^\/apps\/[^/]+\/(db|credentials|secrets|route|mongo|repo\.zip)(\/|$)/, /^\/reviews\/[^/]+\/(approve|reject|changes)$/];
+const MEMBER_BLOCKED = [/^\/harbor\/(channels|pages|report|settings-check|briefing\/send|master|teamchat)(\/|$)/, /^\/(hosted|connections|setup|github|dns|host|onboard|users|credentials|creator|mongo)(\/|$)/, /^\/autopilot\/(config|floors)/, /^\/updates\/check$/, /^\/apps\/[^/]+\/(db|credentials|secrets|route|mongo|repo\.zip)(\/|$)/, /^\/reviews\/[^/]+\/(approve|reject|changes)$/];
 const MEMBER_ACTIONS = [/^\/apps\/[^/]+\/(start|stop|restart|redeploy|rollback|backup|git\/check|settings)$/, /^\/containers\/[^/]+\/(start|stop|restart)$/, /^\/autopilot\/(scan|advise|tasks)$/, /^\/autopilot\/findings\/[^/]+\/fix$/];
 // POSTs that only compute something (no change to any app or setting), so read-only members may use them too
 const READ_POSTS = [/^\/ledger\/run$/, /^\/design\/component$/, /^\/apps\/[^/]+\/(view-token|design\/code)$/];
@@ -1079,6 +1088,12 @@ api.get('/harbor/analytics', hwrap(async (req, res) => {
     health: rows.map((r) => ({ id: r.id, name: r.name, status: r.status, ms: r.ms, uptime24h: r.uptime24h, score: r.health.score, grade: r.health.grade, parts: r.health.parts, certDays: r.certDays ?? null })),
     log: monitor.events.filter((e) => !e.app || seen(req, e.app)).slice(-40).reverse().map((e) => ({ t: e.t, level: e.level, msg: e.msg, app: name[e.app] || null })) });
 }));
+
+/* ---- team chat (Telegram group) ---- */
+api.get('/harbor/teamchat', (req, res) => { if (adminOnly(req, res)) res.json(tc.view()); });
+api.post('/harbor/teamchat/connect', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const v = await tc.connect(env.PUBLIC_URL || req.headers.origin); audit('harbor', null, 'Connected the Telegram team chat', 'info'); res.json(v); }));
+api.post('/harbor/teamchat/test', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; await tc.test(); res.json({ ok: true }); }));
+api.delete('/harbor/teamchat', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; await tc.unlink(); audit('harbor', null, 'Disconnected the Telegram team chat', 'warn'); res.json(tc.view()); }));
 
 /* ---- Harbormaster: on-call contacts, rules, watch log ---- */
 api.get('/harbor/master', (req, res) => { if (adminOnly(req, res)) res.json(hm.view()); });
