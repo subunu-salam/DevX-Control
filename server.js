@@ -12,6 +12,8 @@ import { makeAuth } from './lib/auth.js';
 import { makeUsers, MIN_PASSWORD } from './lib/users.js';
 import { Monitor } from './lib/monitor.js';
 import { makeHarbor } from './lib/harbor.js';
+import { makeHarbormaster } from './lib/harbormaster.js';
+import { ackHtml } from './lib/harborpages.js';
 import { statusHtml, reportHtml } from './lib/harborpages.js';
 import { makeOps } from './lib/ops.js';
 import { createJob, getJob, runningJob } from './lib/jobs.js';
@@ -114,6 +116,8 @@ const releases = makeReleaseNotes({ registry, llm, dataDir: DATA_DIR, audit: (id
 const autopilot = makeAutopilot({ registry, github, llm, ops, monitor, dataDir: DATA_DIR, appsDir: APPS_DIR, audit: (id, msg, level = 'info') => monitor.event('autopilot', id, msg, level), createJob, runningJob, remoteUrl: (repo) => `${env.GIT_REMOTE_BASE || 'https://github.com'}/${repo}.git` });
 harbor = makeHarbor({ dataDir: DATA_DIR, key: env.VAULT_KEY || secret, publicGit, monitor, registry, autopilot, gitx, notify });
 monitor.explain = (inc) => harbor.explain(inc);
+const hm = makeHarbormaster({ dataDir: DATA_DIR, key: env.VAULT_KEY || secret, monitor, registry, base: () => env.PUBLIC_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '') });
+monitor.onOpen = (inc) => hm.onOpen(inc); monitor.onClose = (inc) => hm.onClose(inc); monitor.afterTick = () => hm.sweep();
 const upgrades = makeUpgrades({ registry, llm, dataDir: DATA_DIR, autopilot, audit: (id, msg, level = 'info') => monitor.event('autopilot', id, msg, level) });
 const themes = themeLib.makeThemes({ dataDir: DATA_DIR });
 const lab = labLib.makeThemeLab({ dataDir: DATA_DIR, themes });
@@ -209,8 +213,13 @@ app.get('/status/:slug', (req, res) => {
 const cronOk = (req) => !!env.CRON_SECRET && (req.headers.authorization === `Bearer ${env.CRON_SECRET}` || req.query.key === env.CRON_SECRET);
 app.get('/cron/check', async (req, res) => {
   if (!cronOk(req)) return res.status(401).json({ error: 'Not allowed' });
-  await monitor.tick(); await Promise.allSettled([...monitor.pending]);
+  await monitor.tick(); hm.beat(String(req.query.from || 'outside pinger').slice(0, 40), req); await Promise.allSettled([...monitor.pending]);
   res.json({ ok: true, down: registry.apps.filter((a) => ['down', 'crashing'].includes(monitor.status[a.id])).map((a) => a.id) });
+});
+/** The link in a Harbormaster WhatsApp alert: no sign-in, the signature proves who it was sent to. */
+app.get('/ack/:inc/:cid/:sig', async (req, res) => {
+  const r = await hm.ack(req.params.inc, req.params.cid, req.params.sig);
+  res.status(r.ok ? 200 : 404).set('Cache-Control', 'no-store').type('text/html').send(ackHtml(r));
 });
 app.get('/cron/daily', async (req, res) => {
   if (!cronOk(req)) return res.status(401).json({ error: 'Not allowed' });
@@ -266,7 +275,7 @@ api.use(auth.middleware);
 /* ---- who may touch what ----
    admin: everything. member: only the projects they were given; read-only unless "operate"; never the server, connections,
    vault, onboarding, database contents or user management. Enforced here, so the UI hiding things is only a courtesy. */
-const MEMBER_BLOCKED = [/^\/harbor\/(channels|pages|report|settings-check|briefing\/send)(\/|$)/, /^\/(hosted|connections|setup|github|dns|host|onboard|users|credentials|creator|mongo)(\/|$)/, /^\/autopilot\/(config|floors)/, /^\/updates\/check$/, /^\/apps\/[^/]+\/(db|credentials|secrets|route|mongo|repo\.zip)(\/|$)/, /^\/reviews\/[^/]+\/(approve|reject|changes)$/];
+const MEMBER_BLOCKED = [/^\/harbor\/(channels|pages|report|settings-check|briefing\/send|master)(\/|$)/, /^\/(hosted|connections|setup|github|dns|host|onboard|users|credentials|creator|mongo)(\/|$)/, /^\/autopilot\/(config|floors)/, /^\/updates\/check$/, /^\/apps\/[^/]+\/(db|credentials|secrets|route|mongo|repo\.zip)(\/|$)/, /^\/reviews\/[^/]+\/(approve|reject|changes)$/];
 const MEMBER_ACTIONS = [/^\/apps\/[^/]+\/(start|stop|restart|redeploy|rollback|backup|git\/check|settings)$/, /^\/containers\/[^/]+\/(start|stop|restart)$/, /^\/autopilot\/(scan|advise|tasks)$/, /^\/autopilot\/findings\/[^/]+\/fix$/];
 // POSTs that only compute something (no change to any app or setting), so read-only members may use them too
 const READ_POSTS = [/^\/ledger\/run$/, /^\/design\/component$/, /^\/apps\/[^/]+\/(view-token|design\/code)$/];
@@ -1052,6 +1061,33 @@ api.post('/harbor/pages/:slug/demo-login', hwrap(async (req, res) => {
   audit('harbor', null, `Created view-only demo login ${u.name} for ${p.title}`, 'ok'); res.status(201).json(u);
 }));
 api.get('/harbor/report/:slug', (req, res) => { if (!adminOnly(req, res)) return; const d = harbor.report(req.params.slug, String(req.query.month || '')); if (!d) return notFound(res, 'Page'); res.set('Cache-Control', 'no-store').type('text/html').send(reportHtml(d)); });
+
+/* ---- analytics: response times over 12 hours, latency spread, status mix ---- */
+api.get('/harbor/analytics', hwrap(async (req, res) => {
+  const live = harbor.live().filter((a) => seen(req, a.id)); const all = [];
+  const series = live.map((a) => {
+    const hist = monitor.hist[a.id] || []; const step = Math.max(1, Math.ceil(hist.length / 96));
+    const pts = []; for (let i = 0; i < hist.length; i += step) { const chunk = hist.slice(i, i + step); const m = chunk.map((x) => x.ms).filter((v) => v != null); pts.push([chunk[0].t, m.length ? Math.round(m.reduce((x, y) => x + y, 0) / m.length) : null, chunk.some((x) => x.s === 'd' || x.s === 'c') ? 0 : 1]); }
+    for (const x of hist) if (x.ms != null) all.push(x.ms);
+    return { id: a.id, name: a.name, status: monitor.status[a.id] || 'unknown', pts, uptime24h: monitor.uptime(a.id, 1), uptime7d: monitor.uptime(a.id, 7) };
+  });
+  const edges = [100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, Infinity]; const bins = edges.map(() => 0);
+  for (const v of all) bins[edges.findIndex((e) => v < e)]++;
+  const rows = await Promise.all(live.map((a) => harbor.project(a)));
+  const name = Object.fromEntries(registry.apps.map((a) => [a.id, a.name]));
+  res.json({ series, bins: edges.map((e, i) => ({ upTo: Number.isFinite(e) ? e : null, n: bins[i] })), samples: all.length,
+    health: rows.map((r) => ({ id: r.id, name: r.name, status: r.status, ms: r.ms, uptime24h: r.uptime24h, score: r.health.score, grade: r.health.grade, parts: r.health.parts, certDays: r.certDays ?? null })),
+    log: monitor.events.filter((e) => !e.app || seen(req, e.app)).slice(-40).reverse().map((e) => ({ t: e.t, level: e.level, msg: e.msg, app: name[e.app] || null })) });
+}));
+
+/* ---- Harbormaster: on-call contacts, rules, watch log ---- */
+api.get('/harbor/master', (req, res) => { if (adminOnly(req, res)) res.json(hm.view()); });
+api.post('/harbor/master/contacts', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const c = hm.addContact(req.body || {}); audit('harbor', null, `Added ${c.name} to the Harbormaster on-call list`, 'info'); res.status(201).json(c); }));
+api.patch('/harbor/master/contacts/:id', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; hm.updateContact(req.params.id, req.body || {}); res.json(hm.view()); }));
+api.delete('/harbor/master/contacts/:id', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; hm.removeContact(req.params.id); audit('harbor', null, 'Removed an on-call contact', 'info'); res.status(204).end(); }));
+api.put('/harbor/master/rules', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; hm.setRules(req.body || {}); if (req.headers.origin) hm.setBase(req.headers.origin); res.json(hm.view()); }));
+api.post('/harbor/master/test', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; if (req.headers.origin) hm.setBase(req.headers.origin); res.json(await hm.test(me(req))); }));
+api.post('/harbor/master/ack/:inc', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const r = await hm.ack(req.params.inc, null, null, me(req)); if (!r.ok) return notFound(res, 'Alert'); res.json(r); }));
 
 /* ---- users (admin only; the middleware above already blocks members) ---- */
 const validApps = () => new Set(registry.apps.map((a) => a.id));

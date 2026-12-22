@@ -1,0 +1,55 @@
+# Every 5 minutes, asks DevX Harbor to check every live project. Harbor sends the WhatsApp alerts itself.
+# If Harbor does not answer at all, this workflow warns the on-call list directly, once per outage.
+name: Harbor watch
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+    - cron: '17 3 * * 1'   # weekly: keeps GitHub from pausing this schedule after 60 quiet days
+  workflow_dispatch:
+permissions:
+  actions: write
+concurrency:
+  group: harbor-watch
+  cancel-in-progress: false
+env:
+  HARBOR_URL: ${{ vars.HARBOR_URL || 'https://devx-harbor.vercel.app' }}
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask Harbor to check every project
+        id: check
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          code=$(curl -sS -o out.json -w '%{http_code}' --max-time 170 --retry 2 --retry-delay 15 --retry-all-errors \
+            -H "Authorization: Bearer $CRON_SECRET" "$HARBOR_URL/cron/check?from=github-actions" || true)
+          echo "code=${code:-000}" >> "$GITHUB_OUTPUT"
+          cat out.json 2>/dev/null; echo
+          test "$code" = 200
+
+      - name: Harbor is not answering - warn on WhatsApp (first failure only)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WA_CONTACTS: ${{ secrets.WA_CONTACTS }}
+          CODE: ${{ steps.check.outputs.code }}
+        run: |
+          before=$(gh run list -R "$GITHUB_REPOSITORY" -w watch.yml -s completed -L 1 --json conclusion -q '.[0].conclusion' || echo unknown)
+          if [ "$before" = failure ]; then echo "Already warned for this outage."; exit 1; fi
+          if [ -z "$WA_CONTACTS" ]; then echo "Add the WA_CONTACTS secret to get WhatsApp warnings."; exit 1; fi
+          msg="DevX Harbor itself is not answering (HTTP ${CODE:-000}), so it cannot send alerts for live projects. Check $HARBOR_URL and the Vercel dashboard."
+          while read -r phone key; do
+            [ -n "$phone" ] || continue
+            curl -sS -G --max-time 20 -o /dev/null "https://api.callmebot.com/whatsapp.php" \
+              --data-urlencode "phone=$phone" --data-urlencode "text=$msg" --data-urlencode "apikey=$key" || true
+            sleep 3
+          done <<< "$WA_CONTACTS"
+          exit 1
+
+      - name: Keep the schedule switched on
+        if: always() && github.event.schedule == '17 3 * * 1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/watch.yml/enable"

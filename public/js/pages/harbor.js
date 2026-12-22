@@ -72,10 +72,17 @@ function channelsPanel(c) {
 
 /* ------------------------------------------------------------------ Incidents */
 export function incidentsPage(ctx) {
-  ctx.crumbs([{ label: 'Harbor' }, { label: 'Incidents' }]);
-  const body = h('div', { class: 'stack' }, loading());
+  ctx.crumbs([{ label: 'Harbor' }, { label: 'Incident operations room' }]);
+  const sit = h('section', { class: 'ir-sit' }); const tiles = h('div', { class: 'ir-tiles' }); const view = h('section', { class: 'ir-view' }); const term = h('pre', { class: 'hterm ir-term' }); const line = h('ol', { class: 'ir-line' }); const body = h('div', { class: 'stack' });
+  const stage = getStage(); view.append(stage.el, h('span', { class: 'ir-live' }, h('i'), 'Live view'));
+  const el = h('div', { class: 'stack' },
+    h('div', { class: 'ir-top' }, h('div', { class: 'ir-left' }, sit, tiles), view),
+    h('div', { class: 'ir-bottom' },
+      h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h2', {}, 'Live log'), h('span', { class: 'grow' }), h('span', { class: 'muted small' }, 'checks, alerts and changes')), term),
+      h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h2', {}, 'Incident timeline'), h('span', { class: 'grow' }), h('span', { class: 'muted small' }, 'last 7 days')), line)),
+    h('h2', { class: 'hb-sub' }, 'Every incident, explained'), body);
   function card(i) {
-    const recheck = actionBtn({ ic: 'refresh', label: 'Check the cause again', sm: true, onClick: async () => { try { Object.assign(i, await api(`/harbor/incidents/${i.id}/explain`, { method: 'POST' })); card(i).replaceAll?.(); load(); } catch (e) { toast(e.message, 'bad'); } } });
+    const recheck = actionBtn({ ic: 'refresh', label: 'Check the cause again', sm: true, onClick: async () => { try { await api(`/harbor/incidents/${i.id}/explain`, { method: 'POST' }); load(); } catch (e) { toast(e.message, 'bad'); } } });
     return h('article', { class: `panel hb-inc ${i.end ? 'closed' : 'open'}` },
       h('div', { class: 'row wrap' }, h('span', { class: `chip ${i.end ? 'ok' : 'bad'}` }, i.end ? `Resolved after ${lasted(i)}` : `Ongoing for ${lasted(i)}`), h('a', { class: 'hb-inc-name', href: `#/app/${i.app}` }, i.name), h('span', { class: 'grow' }), h('time', { class: 'muted small', datetime: new Date(i.start).toISOString(), title: new Date(i.start).toLocaleString() }, `Started ${ago(i.start)}`)),
       i.cause ? h('div', { class: 'hb-cause' }, h('div', { class: 'k' }, 'Likely cause'), h('p', {}, i.cause), h('div', { class: 'k' }, 'What to do'), h('p', {}, i.fix)) : h('p', { class: 'muted' }, 'Working out the cause...'),
@@ -83,15 +90,37 @@ export function incidentsPage(ctx) {
       !i.end && ctx.me.admin ? h('div', { class: 'row' }, recheck) : '');
   }
   async function load() {
-    let r; try { r = await api('/harbor/incidents'); } catch (e) { clear(body).append(failed(e)); return; }
-    const open = r.incidents.filter((i) => !i.end), done = r.incidents.filter((i) => i.end);
-    clear(body);
-    if (!r.incidents.length) { body.append(empty('No incidents yet', 'When a project stops answering, it appears here with the likely cause and what to do.')); return; }
-    if (open.length) body.append(h('h2', { class: 'hb-sub' }, `Open now (${open.length})`), ...open.map(card));
-    if (done.length) body.append(h('h2', { class: 'hb-sub' }, 'Resolved'), ...done.slice(0, 30).map(card));
+    const [ri, rm, re] = await Promise.allSettled([api('/harbor/incidents'), ctx.me.admin ? api('/harbor/master') : Promise.resolve(null), api('/events?limit=30')]);
+    if (ri.status !== 'fulfilled') { clear(body).append(failed(ri.reason)); return; }
+    const all = ri.value.incidents; const open = all.filter((i) => !i.end); const done = all.filter((i) => i.end); const f = ctx.state?.fleet || ctx.fleet;
+    const live = f.apps.filter((a) => a.hosted); const msL = live.map((a) => a.ms).filter((v) => v != null); const avg = msL.length ? Math.round(msL.reduce((x, y) => x + y, 0) / msL.length) : null;
+    const week = all.filter((i) => Date.now() - i.start < 7 * 86400e3); const fixed = week.filter((i) => i.end); const mttr = fixed.length ? fixed.reduce((x, i) => x + (i.end - i.start), 0) / fixed.length : null;
+    const m = rm.status === 'fulfilled' ? rm.value : null;
+    // the situation
+    const first = open[0];
+    clear(sit).append(open.length
+      ? h('div', { class: 'ir-alarm' }, h('span', { class: 'ir-tag' }, icon('alert', 14), 'Live incident'), h('h1', {}, `${open.length} ${open.length === 1 ? 'project needs' : 'projects need'} attention`),
+        h('p', {}, open.map((i) => i.name).join(', '), ` ${open.length === 1 ? 'is' : 'are'} down`, first.cause ? `. ${first.cause}` : '.'),
+        h('div', { class: 'row wrap' }, h('a', { class: 'btn primary', href: `#/app/${first.app}` }, 'Open ', first.name), m?.open?.length ? h('span', { class: 'ir-note' }, m.open[0].acked ? `${m.open[0].acked.by} is on it` : m.open[0].count ? `WhatsApp sent ${fmt.ago(m.open[0].first)}, nobody has acknowledged yet` : 'Nobody is on call, so no WhatsApp was sent') : ''))
+      : h('div', { class: 'ir-calm' }, h('span', { class: 'ir-tag ok' }, icon('shieldcheck', 14), 'All clear'), h('h1', {}, 'No open incidents'), h('p', {}, `Every live project answered its last check.${done.length ? ` Last outage: ${done[0].name}, ${ago(done[0].end)}.` : ''}`)));
+    const tile = (k, v, sub, cls = '') => h('div', { class: `stat ${cls}` }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v), sub ? h('small', {}, sub) : '');
+    clear(tiles).append(
+      tile('Avg response', avg == null ? '-' : `${avg} ms`, `${live.length} live projects`),
+      tile('Answering', `${live.length - open.length} / ${live.length}`, '', open.length ? 'bad' : ''),
+      tile('Incidents, 7 days', String(week.length)),
+      tile('Time to recover', mttr == null ? '-' : fmt.dur(mttr), 'average, 7 days'),
+      tile('People on call', m ? String(m.contacts.filter((c) => c.on).length) : '-', m ? (m.watching ? 'watch running' : 'watch not running') : '', m && !m.watching ? 'warn' : ''),
+      tile('Alerts sent', m ? String(m.sent.length) : '-', 'recent WhatsApp messages'));
+    stage.show(first ? 'ship' : 'box', first?.app || null); stage.fleet(inView(f, 'live'), position);
+    // live log: Harbormaster's own log merged with app events, newest first
+    const rows = [...(m?.log || []).map((x) => ({ t: x.t, l: x.level || (x.kind === 'watch' ? 'ok' : 'info'), who: 'harbormaster', msg: x.msg })), ...(re.status === 'fulfilled' ? re.value.data : []).map((e) => ({ t: e.t, l: e.level, who: e.type || 'monitor', msg: e.msg }))].sort((a, b) => b.t - a.t).slice(0, 40);
+    clear(term).append(...rows.map((r) => h('div', { dataset: { l: r.l } }, h('span', { class: 't' }, new Date(r.t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' })), ' ', h('span', { class: 'a' }, `${r.who.padEnd(12).slice(0, 12)}`), ' ', r.msg)));
+    clear(line).append(...(week.length ? week.slice(0, 14).map((i) => h('li', { class: i.end ? 'done' : 'open' }, h('time', {}, new Date(i.start).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })),
+      h('div', {}, h('b', {}, i.end ? `${i.name} recovered` : `${i.name} down`), h('span', {}, i.end ? `Down for ${lasted(i)}` : `Ongoing for ${lasted(i)}`), i.cause ? h('p', {}, i.cause) : ''))) : [h('li', { class: 'none' }, h('div', {}, h('span', {}, 'No incidents in the last 7 days.')))]));
+    clear(body).append(...(all.length ? [...open, ...done.slice(0, 20)].map(card) : [empty('No incidents yet', 'When a project stops answering, it appears here with the likely cause and what to do.')]));
   }
-  load();
-  return { el: h('div', { class: 'stack' }, head('Outages, explained', 'Incidents', 'Every outage with its likely cause, worked out from what the site answered, recent code changes and the services the project uses.'), body), title: 'Incidents', update() {} };
+  load(); const timer = setInterval(load, 20000);
+  return { el, title: 'Incidents', update() {}, destroy() { clearInterval(timer); stage.el.remove(); } };
 }
 
 /* ------------------------------------------------------------------ Health */

@@ -34,12 +34,12 @@ export function makeSidebar(deps) {
     }));
     return [
       { id: 'workspace', title: 'Workspace', items: [
-        { id: 'overview', path: '/', label: 'Overview', icon: 'radar', pip: 'fleet', match: (p) => p === '/' || p.startsWith('/app/'), children: [{ label: 'Fleet', path: '/', match: (p) => p === '/' }, { id: 'apps', label: `Apps (${apps.length})`, path: '/', match: () => false, children: apps }] },
+        { id: 'overview', path: '/', label: 'Command center', icon: 'radar', pip: 'fleet', match: (p) => p === '/' || p.startsWith('/app/') || p === '/fleet', children: [{ label: 'Live harbor map', path: '/', match: (p) => p === '/' }, { label: 'Fleet and services', path: '/fleet', match: (p) => p === '/fleet' }, { id: 'apps', label: `Apps (${apps.length})`, path: '/', match: () => false, children: apps }] },
         item('/pipeline'), item('/reviews'), item('/studio'), item('/create', { admin: true }), item('/design'),
         { id: 'orbit', path: '/orbit', label: 'Orbit', icon: 'radar', match: (p) => p === '/orbit' || p.startsWith('/orbit/'), children: ORBIT.map(([k, label]) => ({ label, path: k === 'sky' ? '/orbit' : `/orbit/${k}`, match: (p) => (k === 'sky' ? p === '/orbit' : p === `/orbit/${k}`) })) },
         me.admin && { path: '/onboard', label: 'Onboard repo', icon: 'github', match: (p) => p === '/onboard' },
       ].filter(Boolean) },
-      { id: 'harbor', title: 'Harbor', items: [item('/briefing'), item('/incidents'), item('/health'), item('/limits'), item('/settings-check', { admin: true }), item('/clients', { admin: true }), item('/wall')].filter(vis) },
+      { id: 'harbor', title: 'Harbor', items: [item('/harbormaster', { admin: true }), item('/incidents'), item('/analytics'), item('/briefing'), item('/health'), item('/limits'), item('/settings-check', { admin: true }), item('/clients', { admin: true }), item('/wall')].filter(vis) },
       { id: 'data', title: 'Data', items: [
         item('/databases', { admin: true, id: 'databases', children: [{ label: 'Browse and edit', path: '/databases', match: (p) => p === '/databases' }, { label: 'Clusters', path: '/connections', match: () => false }] }),
         item('/backups'), item('/vault', { admin: true }),

@@ -6,7 +6,9 @@ DevX Harbor is its own setup, separate from DevX Control: own branch (`fleet`), 
 
 ## What Harbor adds
 
-The Harbor section in the menu has the parts DevX Control does not:
+**Harbormaster (always-on watch).** Checks every live project around the clock. When one goes down it looks again after 20 seconds to be sure, then sends everyone on call a WhatsApp message (free, through CallMeBot) with the likely cause and a personal "I am on it" link. Critical projects (LocaLink by default) repeat every 10 minutes until someone taps the link or the project recovers, and everyone gets a message when it is back. Keys are stored encrypted with `VAULT_KEY`; numbers are only shown masked. The outside schedule lives in a tiny public repo (see `ops/harbor-watch/`), so this repo can stay private: GitHub runs it free every 5 minutes and it also warns on WhatsApp directly if Harbor itself stops answering.
+
+The Harbor section in the menu also has:
 
 - **Briefing.** Every morning at about 8:00 IST (a Vercel cron on `/cron/daily`) Harbor sends one message to Telegram or a webhook: what is down, what is slow, certificates running out, updates waiting. The page can also read it aloud.
 - **Incidents.** When a live project stops answering, Harbor opens an incident, works out a likely cause (a plan limit, a crash, a recent commit, DNS, an expired certificate, a sleeping free server) and puts the cause and what to do in the alert. Recovery closes it.
@@ -18,9 +20,9 @@ The Harbor section in the menu has the parts DevX Control does not:
 
 Checks run when someone has Harbor open. For alerts within minutes at other times, point a free uptime pinger at `/cron/check` with `Authorization: Bearer <CRON_SECRET>`.
 
-**Look.** Same layout and pages as DevX Control. Its own colours, type, logo and light theme are in `public/css/fleet.css`, loaded last.
+**Look.** A flat operations console in charcoal and signal amber (`public/css/ops.css`, loaded last), IBM Plex Sans and Mono, a ship's-wheel mark. Pages: Command center (live harbor map), Fleet and services, Incident operations room, Performance analytics, Harbormaster, Briefing, Health, Plan limits, Settings check, Client pages, TV wall.
 
-**The 3D view.** `public/js/world.js` draws the harbour on the home page and behind sign-in, and `public/js/stage.js` decides when. Each project is a ship, and its distance from shore is its real answer time. It stops drawing when off screen, lowers its resolution on slow devices, then falls back to a still picture, or to the original radar without WebGL.
+**The port view.** `public/js/port.js` draws a container terminal at golden hour, entirely in code (no images): water with sun glints, gantry cranes, a container yard, the city and hills. Each live project is a container ship, and its distance from the berth is its real answer time; a project that is down lies at anchor with a red beacon. `public/js/stage.js` decides when it draws. It stops drawing when off screen, lowers its resolution on slow devices, then falls back to a still picture, or to the original radar without WebGL.
 
 One dashboard for every DevX app: live status, start/stop/restart, logs, database browser and editor, GitHub updates with optional auto-pull, encrypted credential vault, backups, TLS/DNS checks and alerts.
 

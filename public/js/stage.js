@@ -50,7 +50,7 @@ export function getStage() {
   }
   paintToggle();
   if (supported()) {
-    import('./world.js').then(({ createWorld }) => {
+    import('./port.js').then(({ createWorld }) => {
       world = createWorld(canvas, { onPick: (id) => onPick?.(id), onHover: hover }); world.setNight(night(), true); world.go(place[0], place[1], true); paintFleet(); el.classList.add('ready'); run(); settled(true);
     }).catch((e) => { console.warn('3D view not available:', e.message); el.classList.add('flat'); settled(false); });
   } else { el.classList.add('flat'); settled(false); }

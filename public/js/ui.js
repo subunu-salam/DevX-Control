@@ -29,8 +29,10 @@ export function append(el, kids) {
   return el;
 }
 export const clear = (el) => { while (el.firstChild) el.firstChild.remove(); return el; };
-/** The DevX Harbor flag. */
-export const flagMark = () => h('svg', { class: 'flag-mark', viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': 'true' }, h('path', { d: 'M4 2v20', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round' }), h('path', { class: 'cloth', d: 'M4 3h17l-5.500 5.500L21 14H4z' }));
+/** The DevX Harbor mark: a ship's wheel. */
+export const flagMark = () => h('svg', { class: 'flag-mark', viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': 'true' },
+  h('path', { d: 'M14.60 12.00L22.60 12.00M13.84 13.84L19.50 19.50M12.00 14.60L12.00 22.60M10.16 13.84L4.50 19.50M9.40 12.00L1.40 12.00M10.16 10.16L4.50 4.50M12.00 9.40L12.00 1.40M13.84 10.16L19.50 4.50', stroke: 'var(--accent, #e3a23f)', 'stroke-width': 1.9, 'stroke-linecap': 'round' }),
+  h('circle', { cx: 12, cy: 12, r: 6.6, fill: 'none', stroke: 'var(--accent, #e3a23f)', 'stroke-width': 2.1 }), h('circle', { cx: 12, cy: 12, r: 2.3, fill: 'var(--accent, #e3a23f)' }));
 export const $ = (sel, root = document) => root.querySelector(sel);
 
 /* ---------------- icons (24px grid, 1.5 stroke to match regular-weight text) ---------------- */

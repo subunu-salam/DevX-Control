@@ -4,6 +4,9 @@ import { h, clear, icon, toast, fmt, $, modal , flagMark } from './ui.js';
 import { api, setCsrf, setUnauthHandler } from './api.js';
 import { loginView } from './pages/login.js';
 import { fleetPage } from './pages/fleet.js';
+import { commandPage } from './pages/command.js';
+import { analyticsPage } from './pages/analytics.js';
+import { harbormasterPage } from './pages/harbormaster.js';
 import { appPage } from './pages/app.js';
 import { backupsPage } from './pages/backups.js';
 import { activityPage } from './pages/activity.js';
@@ -35,7 +38,10 @@ const root = document.getElementById('app');
 const state = { fleet: null, page: null, session: null, timer: null, ticker: null, failures: 0 };
 
 const NAV = [
-  { path: '/', label: 'Overview', icon: 'radar', pip: 'fleet', g: 'main', match: (p) => p === '/' || p.startsWith('/app/') },
+  { path: '/', label: 'Command center', icon: 'radar', pip: 'fleet', g: 'main', match: (p) => p === '/' || p.startsWith('/app/') || p === '/fleet' },
+  { path: '/fleet', label: 'Fleet and services', icon: 'list', g: 'main', match: (p) => p === '/fleet' },
+  { path: '/analytics', label: 'Analytics', icon: 'activity', g: 'harbor', note: 'Speed and uptime over time', match: (p) => p === '/analytics' },
+  { path: '/harbormaster', label: 'Harbormaster', icon: 'shieldcheck', g: 'harbor', note: 'Always-on watch and WhatsApp alerts', match: (p) => p === '/harbormaster' },
   { path: '/pipeline', label: 'Autopilot', icon: 'flow', g: 'main', match: (p) => p === '/pipeline' },
   { path: '/reviews', label: 'Reviews', icon: 'diff', pip: 'reviews', g: 'main', match: (p) => p.startsWith('/reviews') },
   { path: '/studio', label: 'Studio', icon: 'cube', g: 'main', match: (p) => p === '/studio' },
@@ -61,7 +67,7 @@ const NAV = [
   { path: '/ledger', label: 'Ledger', icon: 'activity', g: 'system', note: 'Reports and Nexus status', match: (p) => p === '/ledger' },
   { path: '/automation', label: 'Automation', icon: 'gauge', g: 'system', note: 'Orbit switches, all off', match: (p) => p === '/automation' },
 ];
-const ADMIN_ONLY = new Set(['/settings-check', '/clients', '/connections', '/databases', '/vault', '/host', '/users', '/onboard', '/create']);
+const ADMIN_ONLY = new Set(['/harbormaster', '/settings-check', '/clients', '/connections', '/databases', '/vault', '/host', '/users', '/onboard', '/create']);
 let MAIN = [], SYSTEM = [];
 const me = { admin: true, operate: true };
 function applyRole(s) {
@@ -160,11 +166,14 @@ function buildShell() {
   const crumbs = h('div', { class: 'crumbs', 'aria-label': 'Breadcrumb' });
   const main = h('main', { id: 'main', tabindex: -1 });
   const bar = h('header', { class: 'hud-top' }, pill);
-  const el = h('div', { class: 'shell' }, spaceBg(), bar, side.el, h('div', { class: 'main-col' }, crumbs, main), dock);
+  const bell = h('a', { class: 'tb-bell', href: '#/incidents', title: 'Incidents', 'aria-label': 'Incidents' }, icon('bell', 18), h('span', { class: 'pip', dataset: { pip: 'incidents' }, hidden: true }));
+  const watch = h('a', { class: 'tb-watch', href: '#/harbormaster', title: 'Harbormaster' }, h('i'), h('span', {}, 'Harbormaster'));
+  const topbar = h('header', { class: 'topbar' }, crumbs, h('div', { class: 'tb-right' }, watch, bell));
+  const el = h('div', { class: 'shell' }, spaceBg(), bar, side.el, h('div', { class: 'main-col' }, topbar, main), dock);
   const paintTheme = () => { const dark = document.documentElement.dataset.theme === 'dark'; clear(themeBtn).append(icon(dark ? 'sun' : 'moon', 18), h('span', {}, h('b', {}, dark ? 'Light theme' : 'Dark theme'))); };
   paintTheme();
   addEventListener('scroll', () => bar.classList.toggle('scrolled', scrollY > 8), { passive: true });
-  return { el, rail: el, pill, dock, crumbs, live, main, paintTheme, side };
+  return { el, rail: el, pill, dock, crumbs, live, main, paintTheme, side, watch };
 }
 
 function paintChrome() {
@@ -190,8 +199,8 @@ function paintChrome() {
 
 function crumbs(parts) {
   clear(shell.crumbs);
-  shell.crumbs.hidden = parts.length < 2;
-  if (parts.length < 2) return;
+  shell.crumbs.hidden = false;
+  if (!parts.length) parts = [{ label: 'Command center' }];
   parts.forEach((c, i) => {
     if (i) shell.crumbs.append(h('span', { class: 'sep', 'aria-hidden': 'true' }, '/'));
     shell.crumbs.append(c.href ? h('a', { href: c.href }, c.label) : h('span', { class: 'here' }, c.label));
@@ -210,7 +219,10 @@ function renderPage() {
     const app = state.fleet.apps.find((a) => a.id === m[1]);
     if (!app) { toast('That app does not exist', 'bad'); return go('/'); }
     page = appPage({ ...ctx, id: m[1], tab: m[2] || 'overview' });
-  } else if (p === '/briefing') page = briefingPage(ctx);
+  } else if (p === '/fleet') page = fleetPage(ctx);
+  else if (p === '/analytics') page = analyticsPage(ctx);
+  else if (p === '/harbormaster') page = harbormasterPage(ctx);
+  else if (p === '/briefing') page = briefingPage(ctx);
   else if (p === '/incidents') page = incidentsPage(ctx);
   else if (p === '/health') page = healthPage(ctx);
   else if (p === '/limits') page = limitsPage(ctx);
@@ -235,7 +247,7 @@ function renderPage() {
   else if (p === '/backups') page = backupsPage(ctx);
   else if (p === '/activity') page = activityPage(ctx);
   else if (p === '/host') page = hostPage(ctx);
-  else { crumbs([{ label: 'Overview' }]); page = fleetPage(ctx); }
+  else page = commandPage(ctx);
   state.page = page;
   clear(shell.main).append(page.el);
   document.title = `${page.title || 'Overview'} · DevX Harbor`;
@@ -265,6 +277,18 @@ function start() {
   clearInterval(state.timer); clearInterval(state.ticker);
   state.timer = setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 8000);
   state.ticker = setInterval(paintChrome, 5000);
+  // Harbormaster status in the top bar: is the outside watch still checking in?
+  const paintWatch = async () => {
+    if (!shell?.watch) return; if (!me.admin) { shell.watch.hidden = true; return; }
+    try {
+      const v = await api('/harbor/master'); const age = v.beat ? Date.now() - v.beat.t : null;
+      shell.watch.dataset.s = v.watching ? 'on' : 'off';
+      shell.watch.lastChild.textContent = v.watching ? `Watching, checked ${fmt.ago(v.beat.t)}` : v.beat ? `Watch stopped ${fmt.ago(v.beat.t)}` : 'Watch not set up';
+      shell.watch.title = v.watching ? 'Harbormaster is checking every project from outside' : 'Harbormaster has no outside check coming in';
+      void age;
+    } catch { /* member or offline */ }
+  };
+  clearInterval(state.watchTimer); paintWatch(); state.watchTimer = setInterval(() => { if (document.visibilityState === 'visible') paintWatch(); }, 60000);
 }
 
 async function showLogin(info) {
