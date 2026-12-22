@@ -61,7 +61,7 @@ test('false mass outages from before the fix are removed from history, real ones
   ];
   const hist = Object.fromEntries(ids.map((id) => [id, [{ t: t - 15000, s: 'h', ms: 120 }, { t, s: id === 'e' ? 'd' : 'd', ms: null }, { t: t + 15000, s: id === 'e' ? 'd' : 'h', ms: 130 }]]));
   const days = Object.fromEntries(ids.map((id) => [id, { [day]: id === 'e' ? [1, 3] : [2, 3] }]));
-  const events = [{ id: 1, t: t + 5, type: 'status', app: 'a', msg: 'a is down (was healthy)', level: 'bad' }, { id: 2, t: t - 3600e3, type: 'status', app: 'e', msg: 'e is down', level: 'bad' }];
+  const events = [{ id: 1, t: t + 5, type: 'status', app: 'a', msg: 'a is down (was healthy)', level: 'bad' }, { id: 2, t: t - 3600e3, type: 'status', app: 'e', msg: 'e is down', level: 'bad' }, { id: 3, t: t - 900e3, type: 'status', app: 'c', msg: 'c is down (was healthy)', level: 'bad' }];
   const { monitor } = rig(ids, { hist, days, events, incidents });
   assert.deepEqual(monitor.incidents.map((i) => i.id), ['I-real-e']);
   assert.deepEqual(monitor.events.map((e) => e.id), [2]);
