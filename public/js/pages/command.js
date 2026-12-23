@@ -15,7 +15,7 @@ export function commandPage(ctx) {
   const stage = getStage(); stage.show('home'); stage.pick((id) => ctx.go(`/app/${id}`));
   const pill = h('a', { class: 'hc-pill', href: '#/incidents' });
   const tele = h('div', { class: 'hc-tele', 'aria-label': 'Harbor telemetry' });
-  const legend = h('div', { class: 'hc-legend' }, h('span', {}, h('i', { class: 'sw ship' }), 'Ship: a live project'), h('span', {}, h('i', { class: 'sw far' }), 'Further from the berth: slower'), h('span', {}, h('i', { class: 'sw down' }), 'Red beacon: down'));
+  const legend = h('div', { class: 'hc-legend' }, h('span', {}, h('i', { class: 'sw ship' }), 'Ship: a live project'), h('span', {}, h('i', { class: 'sw far' }), 'Further from the berth: slower'), h('span', {}, h('i', { class: 'sw down' }), 'Sinking in red: down'));
   const scene = h('section', { class: 'hc-scene', 'aria-label': 'Live harbor map' }, stage.el, pill, tele, legend);
   const attention = h('div', { class: 'hc-list' }); const watch = h('div'); const activity = h('ul', { class: 'hc-log' }); const table = h('tbody');
   const el = h('div', { class: 'hc' }, scene,

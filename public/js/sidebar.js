@@ -39,7 +39,7 @@ export function makeSidebar(deps) {
         { id: 'orbit', path: '/orbit', label: 'Orbit', icon: 'radar', match: (p) => p === '/orbit' || p.startsWith('/orbit/'), children: ORBIT.map(([k, label]) => ({ label, path: k === 'sky' ? '/orbit' : `/orbit/${k}`, match: (p) => (k === 'sky' ? p === '/orbit' : p === `/orbit/${k}`) })) },
         me.admin && { path: '/onboard', label: 'Onboard repo', icon: 'github', match: (p) => p === '/onboard' },
       ].filter(Boolean) },
-      { id: 'harbor', title: 'Harbor', items: [item('/harbormaster', { admin: true }), item('/incidents'), item('/analytics'), item('/briefing'), item('/health'), item('/limits'), item('/settings-check', { admin: true }), item('/clients', { admin: true }), item('/wall')].filter(vis) },
+      { id: 'harbor', title: 'Harbor', items: [item('/memory'), item('/harbormaster', { admin: true }), item('/incidents'), item('/analytics'), item('/briefing'), item('/health'), item('/limits'), item('/settings-check', { admin: true }), item('/clients', { admin: true }), item('/wall')].filter(vis) },
       { id: 'data', title: 'Data', items: [
         item('/databases', { admin: true, id: 'databases', children: [{ label: 'Browse and edit', path: '/databases', match: (p) => p === '/databases' }, { label: 'Clusters', path: '/connections', match: () => false }] }),
         item('/backups'), item('/vault', { admin: true }),

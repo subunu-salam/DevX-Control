@@ -32,7 +32,8 @@ import { ledgerPage } from './pages/ledger.js';
 import { databasesPage } from './pages/mongo.js';
 import { makeSidebar } from './sidebar.js';
 import { briefingPage, incidentsPage, healthPage, limitsPage, settingsCheckPage, clientsPage, wallPage } from './pages/harbor.js';
-import { mountAssistant } from './assistant.js';
+import { mountVoice } from './voice.js';
+import { memoryPage } from './pages/memory.js';
 
 const root = document.getElementById('app');
 const state = { fleet: null, page: null, session: null, timer: null, ticker: null, failures: 0 };
@@ -40,6 +41,7 @@ const state = { fleet: null, page: null, session: null, timer: null, ticker: nul
 const NAV = [
   { path: '/', label: 'Command center', icon: 'radar', pip: 'fleet', g: 'main', match: (p) => p === '/' || p.startsWith('/app/') || p === '/fleet' },
   { path: '/fleet', label: 'Fleet and services', icon: 'list', g: 'main', match: (p) => p === '/fleet' },
+  { path: '/memory', label: 'Memory', icon: 'book', g: 'harbor', note: 'What Harbormaster remembers', match: (p) => p === '/memory' },
   { path: '/analytics', label: 'Analytics', icon: 'activity', g: 'harbor', note: 'Speed and uptime over time', match: (p) => p === '/analytics' },
   { path: '/harbormaster', label: 'Harbormaster', icon: 'shieldcheck', g: 'harbor', note: 'Always-on watch and WhatsApp alerts', match: (p) => p === '/harbormaster' },
   { path: '/pipeline', label: 'Autopilot', icon: 'flow', g: 'main', match: (p) => p === '/pipeline' },
@@ -223,6 +225,7 @@ function renderPage() {
   else if (p === '/analytics') page = analyticsPage(ctx);
   else if (p === '/harbormaster') page = harbormasterPage(ctx);
   else if (p === '/briefing') page = briefingPage(ctx);
+  else if (p === '/memory') page = memoryPage(ctx);
   else if (p === '/incidents') page = incidentsPage(ctx);
   else if (p === '/health') page = healthPage(ctx);
   else if (p === '/limits') page = limitsPage(ctx);
@@ -271,7 +274,7 @@ function start() {
   clear(root);
   shell = buildShell();
   root.append(shell.el);
-  state.assistant = mountAssistant();
+  state.assistant = mountVoice({ greet: !!state.justSignedIn }); state.justSignedIn = false;
   motion.shell(shell);
   refresh().then(() => { if (state.fleet) { renderPage(); if (me.admin) maybeSetup({ go }); } else shell.main.append(h('div', { class: 'banner' }, 'Could not load the fleet. Check the server logs.')); });
   clearInterval(state.timer); clearInterval(state.ticker);
@@ -297,7 +300,7 @@ async function showLogin(info) {
   clearInterval(state.timer); clearInterval(state.ticker);
   state.page?.destroy?.(); state.page = null; shell = null; state.fleet = null;
   const s = info || await api('/session');
-  clear(root).append(loginView({ demo: s.demo, onDone: () => { boot(); } }));
+  clear(root).append(loginView({ demo: s.demo, onDone: () => { state.justSignedIn = true; boot(); } }));
 }
 
 async function boot() {

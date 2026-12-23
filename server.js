@@ -13,6 +13,7 @@ import { makeUsers, MIN_PASSWORD } from './lib/users.js';
 import { Monitor } from './lib/monitor.js';
 import { makeHarbor } from './lib/harbor.js';
 import { makeHarbormaster } from './lib/harbormaster.js';
+import { makeLogbook } from './lib/logbook.js';
 import { makeTeamChat } from './lib/teamchat.js';
 import { ackHtml } from './lib/harborpages.js';
 import { statusHtml, reportHtml } from './lib/harborpages.js';
@@ -119,6 +120,8 @@ harbor = makeHarbor({ dataDir: DATA_DIR, key: env.VAULT_KEY || secret, publicGit
 monitor.explain = (inc) => harbor.explain(inc);
 const hm = makeHarbormaster({ dataDir: DATA_DIR, key: env.VAULT_KEY || secret, monitor, registry, base: () => env.PUBLIC_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '') });
 tc = makeTeamChat({ dataDir: DATA_DIR, harbor, hm, monitor, registry, autopilot, llm, base: () => env.PUBLIC_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '') });
+const logbook = makeLogbook({ dataDir: DATA_DIR, llm, monitor, registry, publicGit, harborRepo: env.HARBOR_REPO || 'subunu-salam/DevX-Control' });
+harbor.setBriefingExtra(() => logbook.digest());
 // the team group hears about an outage only once Harbormaster's second look confirms it
 monitor.onOpen = async (inc) => { await hm.onOpen(inc); if (hm.isOpen(inc.id)) await tc.onOpen(inc); };
 monitor.onClose = (inc) => Promise.allSettled([hm.onClose(inc), tc.onClose(inc)]);
@@ -287,7 +290,7 @@ api.use(auth.middleware);
 const MEMBER_BLOCKED = [/^\/harbor\/(channels|pages|report|settings-check|briefing\/send|master|teamchat)(\/|$)/, /^\/(hosted|connections|setup|github|dns|host|onboard|users|credentials|creator|mongo)(\/|$)/, /^\/autopilot\/(config|floors)/, /^\/updates\/check$/, /^\/apps\/[^/]+\/(db|credentials|secrets|route|mongo|repo\.zip)(\/|$)/, /^\/reviews\/[^/]+\/(approve|reject|changes)$/];
 const MEMBER_ACTIONS = [/^\/apps\/[^/]+\/(start|stop|restart|redeploy|rollback|backup|git\/check|settings)$/, /^\/containers\/[^/]+\/(start|stop|restart)$/, /^\/autopilot\/(scan|advise|tasks)$/, /^\/autopilot\/findings\/[^/]+\/fix$/];
 // POSTs that only compute something (no change to any app or setting), so read-only members may use them too
-const READ_POSTS = [/^\/ledger\/run$/, /^\/design\/component$/, /^\/apps\/[^/]+\/(view-token|design\/code)$/];
+const READ_POSTS = [/^\/(voice|memory)(\/|$)/, /^\/ledger\/run$/, /^\/design\/component$/, /^\/apps\/[^/]+\/(view-token|design\/code)$/];
 const allowSet = (u) => (u.role === 'admin' ? null : new Set(u.apps));
 const seen = (req, appId) => !req.allow || (appId != null && req.allow.has(appId));
 api.use((req, res, next) => {
@@ -321,6 +324,15 @@ api.use((req, res, next) => {
   if (!a?.hosted || (req.path.startsWith('/apps/') && hostedAllows(req.path))) return next();
   return problem(res, 409, 'hosted-elsewhere', 'Runs somewhere else', hostedReason(a));
 });
+
+/* ---- Harbormaster voice assistant and the team's memory ---- */
+api.get('/voice/hello', wrap(async (req, res) => res.json(await logbook.hello(me(req), { mark: req.query.mark !== '0' }))));
+api.post('/voice/talk', wrap(async (req, res) => { const text = String(req.body?.text || '').slice(0, 1000); if (!text.trim()) return badRequest(res, 'Say something to Harbormaster.'); res.json(await logbook.talk(me(req), text)); }));
+api.get('/memory', (req, res) => res.json(logbook.view(me(req))));
+api.put('/memory/profile', (req, res) => { const who = req.user.role === 'admin' && req.body?.user ? String(req.body.user) : me(req); if (!users.get(who)) return notFound(res, 'Person'); res.json(logbook.setProfile(who, { display: req.body?.display, git: req.body?.git })); });
+api.post('/memory/meeting/end', (req, res) => { logbook.endMeeting(); res.status(204).end(); });
+api.post('/memory/:kind', (req, res) => { try { res.status(201).json(logbook.add(me(req), req.params.kind, req.body || {})); } catch (e) { badRequest(res, e.message); } });
+api.delete('/memory/:kind/:id', (req, res) => { try { logbook.remove(req.params.kind, req.params.id); res.status(204).end(); } catch (e) { notFound(res, 'Memory'); } });
 
 /* ---- account ---- */
 const me = (req) => req.session.u;
@@ -1171,7 +1183,7 @@ api.get('/connections', wrap(async (req, res) => {
     { id: 'xai', name: 'Grok (xAI)', baseUrl: 'https://api.x.ai/v1', model: 'grok-3-mini', key: true, note: 'Key from console.x.ai. Press Test, then pick any model your account lists.' },
     { id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', key: true, note: 'Key from platform.openai.com.' },
     { id: 'anthropic', name: 'Claude (Anthropic)', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-4-5', key: true, note: 'Key from console.anthropic.com. Uses Anthropic OpenAI-compatible endpoint.' },
-    { id: 'gemini', name: 'Google Gemini (free tier)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.0-flash', key: true, note: 'Free key from aistudio.google.com.' },
+    { id: 'gemini', name: 'Google Gemini (free tier)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest', key: true, note: 'Free key from aistudio.google.com.' },
     { id: 'openrouter', name: 'OpenRouter (free models)', baseUrl: 'https://openrouter.ai/api/v1', model: 'deepseek/deepseek-chat-v3-0324:free', key: true, note: 'Free key from openrouter.ai. Free models are rate limited.' },
   ] });
 }));

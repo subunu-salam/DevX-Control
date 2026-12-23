@@ -29,7 +29,7 @@ export function loginView({ demo, onDone }) {
         h('label', { class: 'gate-lbl', for: 'pw' }, h('span', {}, 'Password'), pw),
         codeRow, err, btn),
       h('p', { class: 'gate-foot' }, h('i'), 'Harbormaster keeps watch around the clock.')));
-  const caption = h('aside', { class: 'gate-caption' }, h('b', {}, 'Live harbour'), h('span', {}, 'Each ship is a project. The further from the berth, the slower it answers. A ship showing two red lights is down.'));
+  const caption = h('aside', { class: 'gate-caption' }, h('b', {}, 'Live harbour'), h('span', {}, 'Each ship is a project. The further from the berth, the slower it answers. A ship sinking in a red glow is down.'));
   const bg = h('div', { class: 'scene-bg', 'aria-hidden': 'true' });
   const el = h('div', { class: 'login gate-wrap' }, bg, h('div', { class: 'gate-stage' }, gate), caption);
 

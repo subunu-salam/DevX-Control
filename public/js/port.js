@@ -268,6 +268,8 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
     const head = lightSprite('255,245,225', 1.1); head.position.set(-L / 2 + 1.4, top + 1.55, 0); body.add(head);
     const stern = lightSprite('255,245,225', 0.8); stern.position.set(L / 2, top + 0.3, 0); body.add(stern);
     const beacon = new T.Group(); for (const dy of [0, 0.5]) { const sp = new T.Sprite(new T.SpriteMaterial({ map: beaconMap, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); sp.position.y = dy; sp.scale.setScalar(1.6); beacon.add(sp); } beacon.position.set(ax + 0.2, top + 3.4, 0); body.add(beacon);
+    // distress: a red glow on the water around a ship that is down
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: beaconMap, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, opacity: 0 })); halo.position.set(0, 0.6, 0); halo.scale.set(L * 1.25, L * 0.55, 1); halo.visible = false;
     beacon.material = beacon.children[0].material; // so the frame loop can pulse it
     const wake = new T.Mesh(new T.PlaneGeometry(B * 3.2, L * 2), new T.MeshBasicMaterial({ map: wakeMap, transparent: true, depthWrite: false, opacity: 0.85 }));
     wake.rotation.x = -Math.PI / 2; wake.rotation.z = Math.PI / 2; wake.position.set(L / 2 + L, 0.03, 0); g.add(wake);
@@ -275,7 +277,8 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
     bow.rotation.x = -Math.PI / 2; bow.rotation.z = Math.PI / 2; bow.position.set(-L / 2 + 1.1, 0.04, 0); g.add(bow);
     const hit = new T.Mesh(new T.BoxGeometry(L, 4, B * 1.6), new T.MeshBasicMaterial({ visible: false })); hit.position.y = 1.5; hit.userData.id = a.id; g.add(hit);
     void mast;
-    return { g, body, beacon, wake, bow, hit, L, k: (h % 100) / 16, x: COAST + REACH + 60, z: 0, tx: 0, tz: 0, sunk: 0, heading: 0, bad: false, off: false, lift: 0, gone: false, v: 0 };
+    g.add(halo);
+    return { g, body, beacon, halo, wake, bow, hit, L, k: (h % 100) / 16, x: COAST + REACH + 60, z: 0, tx: 0, tz: 0, sunk: 0, heading: 0, bad: false, off: false, lift: 0, gone: false, v: 0 };
   }
 
   let position = () => 50;
@@ -284,8 +287,8 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
     apps.forEach((a, i) => {
       keep.add(a.id); const fresh = !ships.has(a.id); const s = ships.get(a.id) || makeShip(a, i); ships.set(a.id, s);
       s.bad = ['down', 'crashing'].includes(a.status); s.off = s.bad || ['stopped', 'unknown'].includes(a.status) || a.ms == null; s.gone = false;
-      const k = s.bad ? 1 : a.ms == null ? 0.5 : position(a.ms) / 100;
-      s.tx = COAST + 3 + s.L / 2 + k * REACH; s.tz = 40 - lanes[i % 10] * 8.6 - Math.floor(i / 10) * 3.2; s.heading = s.bad ? 0.5 + (hash(a.id) % 7) * 0.05 : 0;
+      const k = s.bad ? 0.4 : a.ms == null ? 0.5 : position(a.ms) / 100;
+      s.tx = COAST + 3 + s.L / 2 + k * REACH; s.tz = s.bad ? 14 - (i % 3) * 8 : 40 - lanes[i % 10] * 8.6 - Math.floor(i / 10) * 3.2; // a ship in trouble drifts to the front, where everyone sees it s.heading = s.bad ? 0.5 + (hash(a.id) % 7) * 0.05 : 0;
       if (fresh) { s.x = s.tx + 60 + i * 4; s.z = s.tz; }
     });
     for (const [id, s] of ships) if (!keep.has(id)) { s.gone = true; s.tx = COAST + REACH + 140; }
@@ -345,9 +348,10 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
       if (s.gone && s.x > COAST + REACH + 120) { scene.remove(s.g); ships.delete(id); continue; }
       s.sunk = lerp(s.sunk, s.bad ? 1 : 0, 1 - Math.exp(-dt * 0.8)); s.lift = lerp(s.lift, hover === id ? 1 : 0, 1 - Math.exp(-dt * 9));
       s.g.position.set(s.x, 0, s.z); s.g.rotation.y = s.heading * s.sunk + Math.sin(time * 0.12 + s.k) * 0.02;
-      s.body.position.y = Math.sin(time * 0.8 + s.k) * 0.06 - s.sunk * 0.25 + s.lift * 0.25; s.body.rotation.x = Math.sin(time * 0.6 + s.k) * 0.012 + s.sunk * 0.07; s.body.rotation.z = Math.sin(time * 0.5 + s.k * 2) * 0.008;
+      s.body.position.y = Math.sin(time * 0.8 + s.k) * 0.06 - s.sunk * 1.15 + s.lift * 0.25; s.body.rotation.x = Math.sin(time * 0.6 + s.k) * 0.012 + s.sunk * 0.15; s.body.rotation.z = Math.sin(time * 0.5 + s.k * 2) * 0.008 + s.sunk * (0.1 + Math.sin(time * 0.7 + s.k) * 0.015);
       const moving = s.off ? 0 : 0.18 + s.v * 0.82; s.wake.material.opacity = 0.85 * moving; s.wake.visible = moving > 0.02; s.bow.material.opacity = 0.6 * moving; s.bow.visible = s.wake.visible;
       s.beacon.visible = s.bad; const pulse = 0.45 + 0.55 * Math.max(0, Math.sin(time * 3.2)); for (const sp of s.beacon.children) { sp.material.opacity = pulse; sp.scale.setScalar(1.4 + pulse * 1.6 + s.lift); }
+      s.halo.visible = s.sunk > 0.02; s.halo.material.opacity = s.sunk * (0.55 + 0.45 * pulse); s.halo.scale.set(s.L * (1.4 + 0.2 * pulse), s.L * (0.62 + 0.08 * pulse), 1);
     }
     aim(time);
     if (start) { const q = Math.min(1, ((time - t0) * 1000) / span); const e = ease(q); now.at.lerpVectors(start.at, want.at, e); now.eye.lerpVectors(start.eye, want.eye, e); now.eye.y += Math.sin(q * Math.PI) * Math.min(14, start.eye.distanceTo(want.eye) * 0.12); if (q >= 1) start = null; } else { now.at.lerp(want.at, 1 - Math.exp(-dt * 2)); now.eye.lerp(want.eye, 1 - Math.exp(-dt * 2)); }
@@ -357,7 +361,7 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
   }
   function draw(still = false) {
     size(); r.render(scene, cam);
-    for (const [id, el] of labels) { const s = ships.get(id); if (!s) { el.style.opacity = '0'; continue; } pv.set(s.x + s.L * 0.28, s.body.position.y + 5.4, s.z).project(cam); s.sx = (pv.x * 0.5 + 0.5) * w; s.sy = (-pv.y * 0.5 + 0.5) * hgt; s.on = pv.z < 1 && s.sx > 24 && s.sx < w - 24 && s.sy > 20 && s.sy < hgt; }
+    for (const [id, el] of labels) { const s = ships.get(id); if (!s) { el.style.opacity = '0'; continue; } pv.set(s.x + s.L * 0.28, s.body.position.y + 5.4 + s.sunk * 3.2, s.z).project(cam); s.sx = (pv.x * 0.5 + 0.5) * w; s.sy = (-pv.y * 0.5 + 0.5) * hgt; s.on = pv.z < 1 && s.sx > 24 && s.sx < w - 24 && s.sy > 20 && s.sy < hgt; }
     const list = [...labels].map(([id, el]) => ({ el, s: ships.get(id) })).filter((o) => o.s && 'sx' in o.s).sort((a, b) => b.s.sy - a.s.sy); const used = [];
     for (const { el, s } of list) { const lw = el.offsetWidth || 110; let y = s.sy; for (let n = 0; n < 12; n++) { const o = used.find((q) => Math.abs(q.x - s.sx) < (q.w + lw) / 2 + 5 && Math.abs(q.y - y) < 25); if (!o) break; y = o.y - 26; } used.push({ x: s.sx, y, w: lw }); const lx = Math.min(w - lw / 2 - 8, Math.max(lw / 2 + 8, s.sx)); s.ly = s.ly == null || still ? y : lerp(s.ly, y, 0.25); el.style.transform = `translate(${lx.toFixed(1)}px, ${s.ly.toFixed(1)}px) translate(-50%, -100%)`; el.style.opacity = s.on ? '1' : '0'; el.style.visibility = s.on ? 'visible' : 'hidden'; }
   }
