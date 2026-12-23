@@ -38,7 +38,7 @@ json(path.join(fn, '.vc-config.json'), { runtime: 'nodejs22.x', handler: 'vercel
 const headers = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'Cross-Origin-Opener-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(self), geolocation=()', 'Cross-Origin-Opener-Policy': 'same-origin',
 };
 json(path.join(out, 'config.json'), { version: 3, crons: [{ path: '/cron/daily', schedule: '30 2 * * *' }], routes: [
   { src: '/(?!preview/|api/|themes/|whatsnew/).*', headers, continue: true },
