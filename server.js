@@ -140,6 +140,12 @@ const removeApp = makeRemove({ registry, dns, ops, caddyfile: env.CADDYFILE, pro
 const seedPassword = env.INIT_PASSWORD || env.DASH_PASSWORD;
 const users = makeUsers({ dataDir: DATA_DIR, seedNames: (env.INIT_USERS || 'admin').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean), seedPassword });
 if (!users.count()) { console.error('No users yet. Set INIT_USERS and INIT_PASSWORD (or DASH_PASSWORD) for the first start.'); process.exit(1); }
+// Team accounts from a secret setting, TEAM_USERS="subunu:<password>,priyanshi:<password>". Each is created once, as an admin;
+// after that the person owns their password (changing it in Account sticks, because an existing account is never touched).
+for (const pair of String(env.TEAM_USERS || '').split(',')) {
+  const [n, ...rest] = pair.split(':'); const name = String(n || '').trim().toLowerCase(); const pw = rest.join(':').trim();
+  if (/^[a-z][a-z0-9._-]{1,31}$/.test(name) && pw.length >= 12 && !users.get(name)) { try { users.create({ name, role: 'admin' }); users.setPassword(name, pw); } catch (e) { console.error(`Could not add ${name}:`, e.message); } }
+}
 if (!DEMO && seedPassword && seedPassword.length < MIN_PASSWORD) console.warn(`Initial password is shorter than ${MIN_PASSWORD} characters.`);
 const auth = makeAuth({ secret });
 const orbit = makeOrbit({ registry, settings, monitor, dbx, autopilot, llm, releases, ops, audit: (type, id, msg, level) => monitor.event(type, id, msg, level), dataDir: DATA_DIR, demo: DEMO });
@@ -219,6 +225,14 @@ app.get('/status/:slug', (req, res) => {
 });
 /** Vercel Cron (Authorization: Bearer CRON_SECRET) or an uptime pinger with the same header. */
 const cronOk = (req) => !!env.CRON_SECRET && (req.headers.authorization === `Bearer ${env.CRON_SECRET}` || req.query.key === env.CRON_SECRET);
+// The outside watch (GitHub Actions in a public repo) calls this every few minutes. It needs no secret because all it can do
+// is make Harbor check its projects, at most once a minute; it says only whether Harbor is alive and how many projects are down.
+let lastPing = 0;
+app.get('/cron/ping', async (req, res) => {
+  const fresh = Date.now() - lastPing > 60000;
+  if (fresh) { lastPing = Date.now(); await monitor.tick({ wait: true }); hm.beat('github-actions', req); await Promise.allSettled([...monitor.pending]); }
+  res.json({ ok: true, checked: fresh, down: registry.apps.filter((a) => ['down', 'crashing'].includes(monitor.status[a.id])).length });
+});
 app.get('/cron/check', async (req, res) => {
   if (!cronOk(req)) return res.status(401).json({ error: 'Not allowed' });
   await monitor.tick({ wait: true }); hm.beat(String(req.query.from || 'outside pinger').slice(0, 40), req); await Promise.allSettled([...monitor.pending]);
