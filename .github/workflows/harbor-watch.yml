@@ -1,0 +1,23 @@
+# DevX Harbor outside watch: every 10 minutes GitHub asks Harbor to check every live project,
+# so outages are caught (and WhatsApp/Telegram alerts go out) even when nobody has Harbor open.
+# If Harbor itself does not answer, this run fails and GitHub emails the repository owner.
+# Public repo: free. If the repo is made private, change the schedule to every 30 minutes to stay in the free 2,000 minutes.
+name: Harbor watch
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Ask Harbor to check every project
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 70 "https://devx-harbor.vercel.app/cron/ping?from=github-actions"; then echo; exit 0; fi
+            echo "Attempt $i failed, trying again in 20 seconds"; sleep 20
+          done
+          echo "::error::DevX Harbor did not answer three times in a row."
+          exit 1
