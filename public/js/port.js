@@ -5,7 +5,8 @@
 import * as T from '/vendor/three.module.min.js';
 
 const COAST = -24, REACH = 64; // the quay edge, and metres of water between the berth and the slowest project
-const DUSK = { skyTop: '#0c1c31', skyLow: '#d98a55', cool: '#2b4766', haze: '#33465a', sun: '#ff9d5c', deep: '#0a2333', shallow: '#123a4a', light: '#ffc79a', hemiTop: '#5b7ba3', hemiLow: '#2a2626', sunI: 1.7, hemiI: 1.15, lamps: 1, stars: 1 };
+// dusk: violet sky, a low sodium-orange sun over the sea, harbour lights coming on
+const DUSK = { skyTop: '#191a35', skyLow: '#c9694c', cool: '#3b3158', haze: '#2b2542', sun: '#ff9b54', deep: '#080b17', shallow: '#121530', light: '#ffb98a', hemiTop: '#6f6aa3', hemiLow: '#241e2c', sunI: 1.5, hemiI: 1.15, lamps: 1, stars: 1 };
 const DAY = { skyTop: '#4f86bd', skyLow: '#f2cf9f', cool: '#a9c3da', haze: '#cdbca6', sun: '#ffe0b0', deep: '#13506a', shallow: '#2b7882', light: '#fff0d8', hemiTop: '#b8cbe6', hemiLow: '#5a4a38', sunI: 3.0, hemiI: 1.05, lamps: 0, stars: 0 };
 // Real container paints, toned down: no brand colours.
 const BOX = ['#9c3b2a', '#1e3d63', '#2c6b6a', '#7c838b', '#c06a2b', '#cfcac0', '#3d6a3a', '#b8932f', '#6b2f2a', '#2f4f7a', '#8a8f94', '#a54d2c'];
@@ -56,10 +57,10 @@ void main(){
   n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(35.,170.,dist))); // calm far away: no rings or shimmer at the horizon
   float fr=.02+.98*pow(1.-max(dot(n,v),0.),5.);
   vec3 r=reflect(-v,n); float up=clamp(r.y,0.,1.);
-  float side=pow(max(dot(normalize(r.xz+1e-4),normalize(uSunDir.xz)),0.),3.); vec3 hor=mix(uCool,uSkyLow,side*.85);
+  float side=pow(max(dot(normalize(r.xz+1e-4),normalize(uSunDir.xz)),0.),12.); vec3 hor=mix(uCool,uSkyLow,side*.7);
   vec3 sky=mix(hor,uSkyTop,pow(up,.5)); sky+=uSun*pow(max(dot(r,uSunDir),0.),10.)*.3;
   float shore=clamp((vP.x-(${COAST}.0))/70.,0.,1.); vec3 body=mix(uShallow,uDeep,shore)*(.72+.28*mix(h0,.5,smoothstep(30.,140.,dist)));
-  vec3 c=mix(body,sky,fr*.62);
+  vec3 c=mix(body,sky,fr*.5);
   float s=max(dot(r,uSunDir),0.); c+=uSun*(pow(s,1400.)*9.+pow(s,120.)*.5+pow(s,14.)*.06); // glints, the sun path, then a soft sheen
   float lip=vP.x-(${COAST}.0); float alongQuay=step(abs(vP.z),130.)*step(0.,lip); c=mix(c,vec3(.9,.92,.9),smoothstep(1.2,0.,lip)*alongQuay*.22*(.6+.4*sin(vP.z*1.7+uT*2.))); // foam only against the quay wall
   float fog=smoothstep(uFogNear,uFogFar,dist); c=mix(c,uHaze,fog);
@@ -76,7 +77,7 @@ void main(){ vec3 d=normalize(vD); float y=d.y;
   float side=pow(max(dot(normalize(d.xz),normalize(uSunDir.xz)),0.),2.2); vec3 hor=mix(uCool,uSkyLow,side);
   vec3 c=mix(uHaze,hor,smoothstep(-.02,.05,y)); c=mix(c,uSkyTop,smoothstep(.03,.5+side*.12,y));
   vec2 g=floor(d.xz/(y+.35)*260.); float st=step(.9965,hsh(g))*smoothstep(.12,.5,y)*uStars; c+=vec3(.85,.9,1.)*st*(.5+.5*hsh(g+3.));
-  float s=max(dot(d,uSunDir),0.); c+=uSun*(pow(s,6.)*.45+pow(s,60.)*.6); c=mix(c,vec3(1.,.95,.85),smoothstep(.9994,.9998,s));
+  float s=max(dot(d,uSunDir),0.); c+=uSun*(pow(s,18.)*.34+pow(s,90.)*.6); c=mix(c,mix(vec3(1.,.72,.48),vec3(1.,.9,.75),smoothstep(.9992,.9999,s)),smoothstep(.9975,.9985,s)); // a large low sun disc
   float cl=vnoise(d.xz/(y+.12)*3.)*vnoise(d.xz/(y+.12)*7.+3.); c=mix(c,mix(uSkyLow,vec3(1.,.9,.8),.5),smoothstep(.35,.7,cl)*smoothstep(.02,.2,y)*.35);
   c+=(hsh(gl_FragCoord.xy)-.5)*(3./255.);
   gl_FragColor=vec4(c,1.);
@@ -110,7 +111,7 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
   const put = (parent, m, [x, y, z], [sx, sy, sz]) => { const b = solid(box, m); b.position.set(x, y, z); b.scale.set(sx, sy, sz); parent.add(b); return b; };
 
   /* ---------- light ---------- */
-  const sunDir = new T.Vector3(0.12, 0.1, -1).normalize(); // the last glow of the day sits over the open sea to the right of the view
+  const sunDir = new T.Vector3(-0.606, 0.055, -0.795).normalize(); // a low sun just right of centre in the harbour view, behind the skyline, its path lying across the water
   const hemi = new T.HemisphereLight('#b8cbe6', '#5a4a38', 1); scene.add(hemi);
   const keyDir = new T.Vector3(0.25, 0.42, 0.87).normalize(); // light falls on the faces the camera sees; the sky glow stays behind the city
   const sun = new T.DirectionalLight('#ffd9a8', 3); sun.position.copy(keyDir).multiplyScalar(220); sun.castShadow = true;
@@ -288,7 +289,7 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
       keep.add(a.id); const fresh = !ships.has(a.id); const s = ships.get(a.id) || makeShip(a, i); ships.set(a.id, s);
       s.bad = ['down', 'crashing'].includes(a.status); s.off = s.bad || ['stopped', 'unknown'].includes(a.status) || a.ms == null; s.gone = false;
       const k = s.bad ? 0.4 : a.ms == null ? 0.5 : position(a.ms) / 100;
-      s.tx = COAST + 3 + s.L / 2 + k * REACH; s.tz = s.bad ? 14 - (i % 3) * 8 : 40 - lanes[i % 10] * 8.6 - Math.floor(i / 10) * 3.2; // a ship in trouble drifts to the front, where everyone sees it s.heading = s.bad ? 0.5 + (hash(a.id) % 7) * 0.05 : 0;
+      s.tx = COAST + 3 + s.L / 2 + k * REACH; s.tz = s.bad ? 2 - (i % 3) * 8 : 40 - lanes[i % 10] * 8.6 - Math.floor(i / 10) * 3.2; // a ship in trouble drifts to the front, where everyone sees it s.heading = s.bad ? 0.5 + (hash(a.id) % 7) * 0.05 : 0;
       if (fresh) { s.x = s.tx + 60 + i * 4; s.z = s.tz; }
     });
     for (const [id, s] of ships) if (!keep.has(id)) { s.gone = true; s.tx = COAST + REACH + 140; }
@@ -306,7 +307,7 @@ export function createWorld(canvas, { onPick, onHover } = {}) {
   const V = (x, y, z) => new T.Vector3(x, y, z);
   const PLACES = {
     box: { at: V(8, 0, -10), from: V(1, 0.42, 0.84), tall: 60, wide: 124 },
-    home: { at: V(14, 0, -14), from: V(1, 0.4, 0.86), tall: 70, wide: 150 },
+    home: { at: V(6, 6, -22), from: V(1, 0.25, 0.86), tall: 74, wide: 160 },
     wall: { at: V(4, 0, -2), from: V(1, 0.58, 0.95), tall: 62, wide: 118 },
     login: { at: V(-4, 3, -6), from: V(1, 0.2, 0.62), tall: 34, wide: 96, turn: 0.06 },
     projects: { at: V(10, 0, 0), from: V(0.9, 0.5, 1), tall: 50, wide: 90 }, build: { at: V(-30, 4, -20), from: V(1, 0.45, 0.4), tall: 40, wide: 70 },
