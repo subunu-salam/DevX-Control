@@ -29,7 +29,7 @@ export function schemePicker({ dock = false } = {}) {
   const tune = dock ? h('button', {
     class: 'sw tune', type: 'button', title: 'Themes, kits and customize', 'aria-label': 'Themes, kits and customize',
     onclick: () => openAppearance(),
-  }, '✎') : null;
+  }, icon('edit', 14)) : null;
   const row = h('div', {
     class: dock ? 'schemes dock' : 'schemes grid', role: 'group', 'aria-label': 'Color scheme',
   }, dock && h('span', { class: 'lbl' }, 'Color'), btns, tune);
@@ -76,7 +76,7 @@ export function openAppearance() {
     });
     body.querySelectorAll('.theme-pick').forEach((el) => { el.classList.remove('on'); el.setAttribute('aria-pressed', 'false'); });
     const foot = body.querySelector('.look-foot .muted');
-    if (foot) foot.textContent = `${label} · ${kit.label}`;
+    if (foot) foot.textContent = `${label}, ${kit.label}`;
   }
   function paint() {
     const color = body.querySelector('input[type="color"]');
@@ -145,7 +145,7 @@ export function openAppearance() {
         h('input', { class: 'field', placeholder: 'Field', tabindex: '-1' })),
       h('div', { class: 'look-foot' },
         h('button', { class: 'btn sm', type: 'button', onclick: () => S.reset() }, 'Reset'),
-        h('span', { class: 'muted small grow' }, `${(S.SCHEMES[skin.scheme] || { label: 'Custom' }).label} · ${kit.label}`)));
+        h('span', { class: 'muted small grow' }, `${(S.SCHEMES[skin.scheme] || { label: 'Custom' }).label}, ${kit.label}`)));
   }
   const m = modal(sheet, { onClose: () => window.removeEventListener('dc:look', paint) });
   window.addEventListener('dc:look', paint);

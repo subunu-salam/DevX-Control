@@ -9,7 +9,7 @@ const head = (t, ...r) => h('div', { class: 'panel-head' }, h('h2', {}, t), h('s
 const GB = (b) => (b ? `${(b / 1073741824).toFixed(1)} GB` : '');
 
 export function connectionsPage(ctx) {
-  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Connections' }]);
+  ctx.crumbs([{ label: 'Command center', href: '#/' }, { label: 'Connections' }]);
   const host = h('div', { class: 'stack' });
   let es = null;
 
@@ -50,7 +50,7 @@ export function connectionsPage(ctx) {
   function dnsPanel(c) {
     const have = c.dns || {};
     const list = h('div', { class: 'row wrap', style: { gap: '6px' } });
-    const paintDomains = (r) => { clear(list); (r.domains || []).forEach((d) => list.append(h('span', { class: 'chip' }, `${d.name} · ${d.provider}`))); Object.values(r.errors || {}).forEach((e) => list.append(h('div', { class: 'banner warn', style: { margin: 0, width: '100%' } }, icon('alert'), h('span', {}, e)))); if (!(r.domains || []).length && !Object.keys(r.errors || {}).length) list.append(h('span', { class: 'muted small' }, 'No domains found in the connected accounts.')); };
+    const paintDomains = (r) => { clear(list); (r.domains || []).forEach((d) => list.append(h('span', { class: 'chip' }, `${d.name}, ${d.provider}`))); Object.values(r.errors || {}).forEach((e) => list.append(h('div', { class: 'banner warn', style: { margin: 0, width: '100%' } }, icon('alert'), h('span', {}, e)))); if (!(r.domains || []).length && !Object.keys(r.errors || {}).length) list.append(h('span', { class: 'muted small' }, 'No domains found in the connected accounts.')); };
     if (have.cloudflare || have.godaddy) api('/dns/domains').then(paintDomains).catch((e) => clear(list).append(h('div', { class: 'banner bad' }, e.message)));
     const cfTok = h('input', { class: 'field mono', type: 'password', autocomplete: 'off', placeholder: have.cloudflare ? 'Saved. Paste a new token to replace it' : 'Cloudflare API token', 'aria-label': 'Cloudflare API token' });
     const gdKey = h('input', { class: 'field mono', autocomplete: 'off', placeholder: 'GoDaddy key', 'aria-label': 'GoDaddy key' });

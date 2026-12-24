@@ -26,7 +26,7 @@ export function pipelinePage(ctx) {
   const panes = Object.fromEntries(Object.keys(labels).map((k) => [k, h('div', { class: k === 'workflow' ? 'stack' : '' })]));
   const body = h('div', { class: 'pane' }, ...Object.values(panes));
   const el = h('div', { class: 'stack' },
-    h('header', { class: 'page-head' }, h('div', {}, h('div', { class: 'hud-eyebrow' }, 'Monitor · improve · automate'), h('h1', {}, 'Autopilot'), h('p', { class: 'lede' }, 'Real scanners and an AI fixer working on your repos. You decide what ships.')), h('label', { class: 'lbl' }, 'Project', sel)),
+    h('header', { class: 'page-head' }, h('div', {}, h('div', { class: 'hud-eyebrow' }, 'Monitor, improve, automate'), h('h1', {}, 'Autopilot'), h('p', { class: 'lede' }, 'Real scanners and an AI fixer working on your repos. You decide what ships.')), h('label', { class: 'lbl' }, 'Project', sel)),
     banner, scoreBox, tabs, body);
 
   const scanNow = (appId) => async () => { try { await api('/autopilot/scan', { method: 'POST', body: { app: appId || null } }); toast('Scan started', 'ok'); await load(); } catch (e) { toast(e.message, 'bad'); } };
@@ -50,17 +50,17 @@ export function pipelinePage(ctx) {
 
   const runInfo = () => { const r = D.run; if (!r) return { at: -1, meta: { run: null, app: app ? D.eligible.find((a) => a.id === app)?.name : '', chip: 'idle' } };
     const live = r.state === 'running' || r.state === 'queued';
-    return { at: live ? Math.max(0, r.stageIndex) : r.state === 'done' ? D.stages.length : Math.max(0, r.stageIndex), live, meta: { run: r.id, app: r.label || '', live, chip: live ? `${r.stage || 'starting'}${r.attempt ? ` · attempt ${r.attempt} of ${D.cfg.maxAttempts}` : ''}` : r.state } }; };
+    return { at: live ? Math.max(0, r.stageIndex) : r.state === 'done' ? D.stages.length : Math.max(0, r.stageIndex), live, meta: { run: r.id, app: r.label || '', live, chip: live ? `${r.stage || 'starting'}${r.attempt ? `, attempt ${r.attempt} of ${D.cfg.maxAttempts}` : ''}` : r.state } }; };
 
   function workflowPane() {
     const p = panes.workflow; const { at, meta } = runInfo();
     const info = h('aside', { class: 'cv-inspect' });
     const show = (i) => { const s = D.stages[i]; const logs = (D.run?.log || []).filter((l) => l[1] === s.id); const st = i < at ? 'done' : i === at && meta.live ? 'running' : 'queued';
-      clear(info).append(h('div', { class: 'hud-eyebrow' }, `Node ${String(i + 1).padStart(2, '0')} · ${st}`), h('h3', {}, s.name), h('p', { class: 'muted' }, s.blurb), h('div', { class: 'kv' }, h('span', {}, 'Handled by'), h('b', {}, s.by)),
+      clear(info).append(h('div', { class: 'hud-eyebrow' }, `Node ${String(i + 1).padStart(2, '0')}, ${st}`), h('h3', {}, s.name), h('p', { class: 'muted' }, s.blurb), h('div', { class: 'kv' }, h('span', {}, 'Handled by'), h('b', {}, s.by)),
         h('div', { class: 'kv' }, h('span', {}, 'Latest output'), h('b', { class: 'mono' }, logs.length ? logs.at(-1)[2].slice(0, 90) : st === 'queued' ? 'waiting' : st === 'done' ? 'done, nothing to report' : 'working')), s.id === 'approve' ? h('div', { class: 'gate' }, icon('lock', 14), 'Human gate: nothing ships without you') : ''); };
     wf?.destroy(); wf = workflowCanvas({ stages: D.stages, at, onPick: show, meta });
     show(Math.min(Math.max(at, 0), D.stages.length - 1));
-    clear(p).append(h('section', { class: 'panel hud flush' }, head('The workflow', tag('live', `${D.stages.length} nodes · one human gate`)), h('div', { class: 'cv-wrap' }, wf.el, info)),
+    clear(p).append(h('section', { class: 'panel hud flush' }, head('The workflow', tag('live', `${D.stages.length} nodes, one human gate`)), h('div', { class: 'cv-wrap' }, wf.el, info)),
       h('div', { class: 'cols' }, liveRun(), h('div', { class: 'stack' }, levels(), schedule())));
   }
 
@@ -82,7 +82,7 @@ export function pipelinePage(ctx) {
   }
 
   function schedule() {
-    return h('section', { class: 'panel hud' }, head('Schedule'), h('div', { class: 'events' }, D.schedule.map((s) => h('div', { class: 'ev' }, h('span', { class: 'ic' }, icon('clock', 18)), h('div', {}, h('b', {}, s.every), h('div', { class: 'muted small' }, s.what, s.next ? ` · next ${new Date(s.next).toLocaleString([], { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}` : '')), tag('live', s.by)))));
+    return h('section', { class: 'panel hud' }, head('Schedule'), h('div', { class: 'events' }, D.schedule.map((s) => h('div', { class: 'ev' }, h('span', { class: 'ic' }, icon('clock', 18)), h('div', {}, h('b', {}, s.every), h('div', { class: 'muted small' }, s.what, s.next ? `, next ${new Date(s.next).toLocaleString([], { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}` : '')), tag('live', s.by)))));
   }
 
   function agentsPane() {
@@ -93,7 +93,7 @@ export function pipelinePage(ctx) {
         h('div', { class: 'ag-top' }, h('div', {}, h('div', { class: 'hud-eyebrow' }, a.role), h('h3', {}, a.name)), h('span', { class: 'grow' }), orb(st === 'live' ? (a.role === 'Fixer' ? 'working' : a.role === 'Tester' ? 'searching' : a.role === 'Advisor' ? 'reasoning' : 'background') : 'base', { size: 28, label: st === 'live' ? 'has run' : 'idle' }), h('span', { class: 'muted small' }, off ? 'needs AI' : st === 'live' ? 'active' : 'not run yet')),
         h('p', { class: 'ag-good' }, h('b', {}, 'Good at'), a.good), h('p', { class: 'ag-weak' }, h('b', {}, 'Weak at'), a.weak),
         a.pass != null && h('div', { class: 'ag-bar' }, h('span', { class: 'muted small' }, a.role === 'Fixer' ? 'Attempts accepted' : 'Clean runs'), h('div', { class: 'meter' }, h('i', { style: { width: `${a.pass}%` } })), h('b', { class: 'mono' }, `${a.pass}%`)),
-        h('div', { class: 'row wrap ag-foot' }, h('span', { class: 'hud-tag' }, a.scope), h('span', { class: 'hud-tag' }, a.lic), h('span', { class: 'grow' }), h('span', { class: 'muted small' }, a.runs ? `${a.runs.toLocaleString()} runs · ${fmt.ago(a.last)}` : 'no runs yet'))); }));
+        h('div', { class: 'row wrap ag-foot' }, h('span', { class: 'hud-tag' }, a.scope), h('span', { class: 'hud-tag' }, a.lic), h('span', { class: 'grow' }), h('span', { class: 'muted small' }, a.runs ? `${a.runs.toLocaleString()} runs, ${fmt.ago(a.last)}` : 'no runs yet'))); }));
     clear(panes.agents).append(h('section', {}, h('div', { class: 'group-title' }, 'Division of labour', seg), grid));
     window.dispatchEvent(new Event('dc:content'));
   }
@@ -103,7 +103,7 @@ export function pipelinePage(ctx) {
     const doFix = (f) => async () => { try { await api(`/autopilot/findings/${f.id}/fix`, { method: 'POST' }); toast(`Fixing ${f.id}`, 'ok'); cur = 'workflow'; paintTabs(); load(); } catch (e) { toast(e.message, 'bad'); } };
     const act = (f) => f.state === 'review' && f.review ? h('a', { class: 'btn sm', href: `#/reviews/${f.review}` }, 'Open') : f.state === 'fixing' ? h('span', { class: 'muted small' }, 'working') : f.fixable && f.state === 'open' ? actionBtn({ ic: 'wand', label: 'Fix', cls: 'sm', disabled: !D.connected.llm || D.busy, title: !D.connected.llm ? 'Connect an AI model first' : D.busy ? 'Another run is in progress' : '', onClick: doFix(f) }) : f.state === 'open' ? h('span', { class: 'muted small', title: f.why || '' }, 'needs a person') : '';
     const rows = D.findings.map((x) => h('tr', {}, h('td', { class: 'mono' }, x.id), h('td', {}, h('span', { class: `chip ${sev[x.sev]}` }, x.sev)),
-      h('td', {}, h('b', {}, x.title), h('div', { class: 'muted small' }, `${D.eligible.find((a) => a.id === x.app)?.name || x.app} · ${x.tool}${x.file ? ` · ${x.file}${x.line ? `:${x.line}` : ''}` : ''}`), x.why && h('div', { class: 'muted small' }, x.why)),
+      h('td', {}, h('b', {}, x.title), h('div', { class: 'muted small' }, `${D.eligible.find((a) => a.id === x.app)?.name || x.app}, ${x.tool}${x.file ? `, ${x.file}${x.line ? `:${x.line}` : ''}` : ''}`), x.why && h('div', { class: 'muted small' }, x.why)),
       h('td', {}, tag(stateTag[x.state] || 'live', x.state)), h('td', { class: 'r muted' }, fmt.ago(x.first)), h('td', { class: 'r' }, act(x))));
     const sug = D.suggestions.map((s) => h('div', { class: 'sug' }, h('div', { class: 'row wrap' }, h('b', {}, s.title), h('span', { class: 'grow' }), tag('live', s.area)), h('p', { class: 'muted small' }, s.why),
       h('div', { class: 'row wrap' }, h('span', { class: 'chip' }, `impact ${s.impact}`), h('span', { class: 'chip' }, `effort ${s.effort}`), h('span', { class: 'grow' }), actionBtn({ ic: 'wand', label: 'Turn into a fix', cls: 'sm', disabled: !D.connected.llm || D.busy, onClick: async () => { try { await api('/autopilot/tasks', { method: 'POST', body: { app: s.app, title: s.title, detail: s.why } }); toast('Working on it', 'ok'); cur = 'workflow'; paintTabs(); load(); } catch (e) { toast(e.message, 'bad'); } } }))));

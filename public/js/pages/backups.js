@@ -4,7 +4,7 @@ import { emptyState } from './shared.js';
 import { terminal } from '../term.js';
 
 export function backupsPage(ctx) {
-  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Backups' }]);
+  ctx.crumbs([{ label: 'Command center', href: '#/' }, { label: 'Backups' }]);
   const names = Object.fromEntries(ctx.fleet.apps.map((a) => [a.id, a.name]));
   const appOf = Object.fromEntries(ctx.fleet.apps.map((a) => [a.id, a]));
   const list = h('div'), totals = h('div', { class: 'row wrap' });

@@ -73,7 +73,7 @@ const ADMIN_ONLY = new Set(['/harbormaster', '/settings-check', '/clients', '/co
 let MAIN = [], SYSTEM = [];
 const me = { admin: true, operate: true };
 function applyRole(s) {
-  me.admin = s.role === 'admin'; me.operate = me.admin || s.access === 'operate';
+  me.user = s.user || me.user || ''; me.admin = s.role === 'admin'; me.operate = me.admin || s.access === 'operate';
   const vis = (n) => me.admin || !ADMIN_ONLY.has(n.path);
   MAIN = NAV.filter((n) => n.g === 'main' && vis(n)); SYSTEM = NAV.filter((n) => (n.g === 'system' || n.g === 'harbor') && vis(n));
 }
@@ -253,7 +253,7 @@ function renderPage() {
   else page = commandPage(ctx);
   state.page = page;
   clear(shell.main).append(page.el);
-  document.title = `${page.title || 'Overview'} · DevX Harbor`;
+  document.title = `${page.title || 'Overview'} - DevX Harbor`;
   paintChrome();
   window.scrollTo(0, 0);
   motion.page(shell.main); motion.decode(shell.main);

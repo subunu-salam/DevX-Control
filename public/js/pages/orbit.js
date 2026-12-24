@@ -62,7 +62,7 @@ async function sky(body, ctx) {
       note.textContent = 'Size is recent monitor samples, not visitors. A missing number stays blank.';
       for (const p of sky.planets) {
         list.append(h('button', { class: 'panel', style: { padding: '12px', textAlign: 'left' }, onclick: () => ctx.go(`/app/${p.id}`) },
-          h('b', {}, p.name), h('div', { class: 'muted small' }, `${p.glow} · latency ${p.latencyMs ?? 'not measured'} · backups ${p.rings ?? 'not measured'} · moons ${p.moons.length}`),
+          h('b', {}, p.name), h('div', { class: 'muted small' }, `${p.glow}, latency ${p.latencyMs ?? 'not measured'}, backups ${p.rings ?? 'not measured'}, moons ${p.moons.length}`),
           p.sizeReason && h('div', { class: 'muted small' }, p.sizeReason),
           p.flares[0] && h('div', { class: 'small' }, `Flare: ${p.flares[0].msg}`)));
       }
@@ -83,7 +83,7 @@ function debt(body, picker, fail) {
   const paint = (report) => {
     out.replaceChildren();
     if (!report?.measured) { out.append(offBanner(report?.reason || 'Not measured.')); return; }
-    out.append(h('b', {}, `Score ${report.score}`), h('div', { class: 'heat', 'aria-hidden': 'true' }, h('i', { style: { width: `${report.score}%`, background: 'linear-gradient(90deg,#fb7185,#fde68a,#86efc0)' } })), ...report.causes.map((c) => h('div', {}, h('b', {}, c.label), h('div', { class: 'muted small' }, `${c.count} · ${c.detail}`))));
+    out.append(h('b', {}, `Score ${report.score}`), h('div', { class: 'heat', 'aria-hidden': 'true' }, h('i', { style: { width: `${report.score}%`, background: 'linear-gradient(90deg,#fb7185,#fde68a,#86efc0)' } })), ...report.causes.map((c) => h('div', {}, h('b', {}, c.label), h('div', { class: 'muted small' }, `${c.count}, ${c.detail}`))));
   };
   body.append(card(h('b', {}, 'Design debt'), picker((v) => { id = v; }), h('div', { class: 'row wrap' }, h('button', { class: 'btn sm', onclick: run }, 'Scan'), h('button', { class: 'btn sm', onclick: async () => { try { const r = await api(`/orbit/apps/${id}/debt/normalise`, { method: 'POST' }); toast(r.reason || r.explain || 'Sent', r.applied ? 'ok' : 'bad'); } catch (e) { toast(e.message, 'bad'); } } }, 'Normalise'), h('button', { class: 'btn sm', onclick: async () => { try { await api(`/orbit/apps/${id}/debt/undo`, { method: 'POST' }); toast('Undone'); } catch (e) { toast(e.message, 'bad'); } } }, 'Undo')), out));
   id = body.querySelector('select').value;
@@ -95,7 +95,7 @@ function dna(body, picker, fail) {
     out.replaceChildren();
     const r = pack?.result; if (!r?.measured) { out.append(offBanner(r?.reason || pack?.result?.reason || 'Not measured.')); return; }
     const c = r.classification;
-    out.append(h('b', {}, `${c.label} · ${c.confidence}%`), h('ul', {}, ...c.evidence.map((e) => h('li', {}, `${e.kind}: ${e.value}`))), r.pageNote && h('p', { class: 'muted small' }, r.pageNote), r.schemaNote && h('p', { class: 'muted small' }, r.schemaNote));
+    out.append(h('b', {}, `${c.label}, ${c.confidence}%`), h('ul', {}, ...c.evidence.map((e) => h('li', {}, `${e.kind}: ${e.value}`))), r.pageNote && h('p', { class: 'muted small' }, r.pageNote), r.schemaNote && h('p', { class: 'muted small' }, r.schemaNote));
     const box = h('div', { class: 'constellation panel', style: { minHeight: '220px' } });
     (r.gaps.features || []).forEach((f, i) => {
       const ang = (i / Math.max(1, r.gaps.features.length)) * Math.PI * 2;
@@ -121,7 +121,7 @@ function ghosts(body, picker, fail) {
     try {
       const r = await api(`/orbit/apps/${id}/ghosts`, { method: 'POST', body: { persona } });
       if (!r.measured) { out.append(offBanner(r.reason)); return; }
-      out.append(h('p', { class: 'muted small' }, r.browser?.reason || ''), h('p', { class: 'muted small' }, r.source || ''), ...r.findings.map((f) => h('div', {}, h('b', {}, `${f.severity} · ${f.title}`), h('div', { class: 'muted small' }, f.detail), h('button', { class: 'btn sm', onclick: async () => { try { const a = await api(`/orbit/apps/${id}/ghosts/apply`, { method: 'POST', body: { finding: f.id } }); toast(a.reason || 'Sent to review'); } catch (e) { toast(e.message, 'bad'); } } }, 'Apply'))));
+      out.append(h('p', { class: 'muted small' }, r.browser?.reason || ''), h('p', { class: 'muted small' }, r.source || ''), ...r.findings.map((f) => h('div', {}, h('b', {}, `${f.severity}, ${f.title}`), h('div', { class: 'muted small' }, f.detail), h('button', { class: 'btn sm', onclick: async () => { try { const a = await api(`/orbit/apps/${id}/ghosts/apply`, { method: 'POST', body: { finding: f.id } }); toast(a.reason || 'Sent to review'); } catch (e) { toast(e.message, 'bad'); } } }, 'Apply'))));
     } catch (e) { fail(e); }
   }
   id = body.querySelector('select').value;
@@ -213,7 +213,7 @@ function rooms(body, picker, fail) {
   async function load() {
     try {
       const r = await api(`/orbit/apps/${id}/clients`);
-      out.replaceChildren(...r.clients.map((c) => h('div', { class: 'row' }, h('span', {}, `${c.name} · ${c.user}`), h('button', { class: 'btn sm', onclick: async () => { await api(`/orbit/apps/${id}/clients/${c.id}`, { method: 'DELETE' }); load(); } }, 'Remove'))), ...r.requests.map((q) => h('p', { class: 'muted small' }, `Request: ${q.text}`)));
+      out.replaceChildren(...r.clients.map((c) => h('div', { class: 'row' }, h('span', {}, `${c.name}, ${c.user}`), h('button', { class: 'btn sm', onclick: async () => { await api(`/orbit/apps/${id}/clients/${c.id}`, { method: 'DELETE' }); load(); } }, 'Remove'))), ...r.requests.map((q) => h('p', { class: 'muted small' }, `Request: ${q.text}`)));
     } catch (e) { fail(e); }
   }
   id = body.querySelector('select').value;

@@ -4,6 +4,7 @@ import { h, clear, icon, orb , flagMark } from './ui.js';
 
 const KEY = 'dc-side-open';
 const COLLAPSE = 'dc-side-collapsed';
+const SHUT = 'hb-side-shut';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
@@ -17,6 +18,7 @@ const APP_TABS = [['overview', 'Overview'], ['logs', 'Logs'], ['deploy', 'Update
 export function makeSidebar(deps) {
   const open = new Set(read(KEY, ['workspace', 'overview']));
   let collapsed = !!read(COLLAPSE, false);
+  const shutSecs = new Set(read(SHUT, ['build', 'data', 'operate', 'settings']));
   const live = h('div', { class: 'live', role: 'status' }, h('i'), h('span'));
   const tree = h('nav', { class: 'sb-tree', 'aria-label': 'Main navigation' });
   const el = h('aside', { class: 'sidebar', 'aria-label': 'Navigation' });
@@ -32,19 +34,24 @@ export function makeSidebar(deps) {
       match: (p) => p === `/app/${a.id}`,
       children: APP_TABS.filter(([k]) => !a.hosted || k === 'overview' || k === 'secrets').filter(([, , flag]) => (flag !== 'admin' || me.admin) && (flag !== 'db' || a.hasDb)).map(([k, label]) => ({ label, path: `/app/${a.id}/${k}`, match: (p) => p === `/app/${a.id}/${k}` || (k === 'overview' && p === `/app/${a.id}`) })),
     }));
+    // Ordered the way an operations console is: watching first, building second, plumbing last.
     return [
-      { id: 'workspace', title: 'Workspace', items: [
-        { id: 'overview', path: '/', label: 'Command center', icon: 'radar', pip: 'fleet', match: (p) => p === '/' || p.startsWith('/app/') || p === '/fleet', children: [{ label: 'Live harbor map', path: '/', match: (p) => p === '/' }, { label: 'Fleet and services', path: '/fleet', match: (p) => p === '/fleet' }, { id: 'apps', label: `Apps (${apps.length})`, path: '/', match: () => false, children: apps }] },
+      { id: 'watch', items: [
+        { id: 'overview', path: '/', label: 'Command center', icon: 'radar', pip: 'fleet', match: (p) => p === '/' },
+        { id: 'services', path: '/fleet', label: 'Services', icon: 'list', match: (p) => p === '/fleet' || p.startsWith('/app/'), children: apps },
+        item('/incidents'), item('/analytics'), item('/harbormaster', { admin: true }), item('/memory'), item('/briefing'),
+      ].filter(vis) },
+      { id: 'monitor', title: 'Monitoring', items: [item('/health'), item('/limits'), item('/settings-check', { admin: true }), item('/clients', { admin: true }), item('/wall')].filter(vis) },
+      { id: 'build', title: 'Build', items: [
         item('/pipeline'), item('/reviews'), item('/studio'), item('/create', { admin: true }), item('/design'),
         { id: 'orbit', path: '/orbit', label: 'Orbit', icon: 'radar', match: (p) => p === '/orbit' || p.startsWith('/orbit/'), children: ORBIT.map(([k, label]) => ({ label, path: k === 'sky' ? '/orbit' : `/orbit/${k}`, match: (p) => (k === 'sky' ? p === '/orbit' : p === `/orbit/${k}`) })) },
         me.admin && { path: '/onboard', label: 'Onboard repo', icon: 'github', match: (p) => p === '/onboard' },
-      ].filter(Boolean) },
-      { id: 'harbor', title: 'Harbor', items: [item('/memory'), item('/harbormaster', { admin: true }), item('/incidents'), item('/analytics'), item('/briefing'), item('/health'), item('/limits'), item('/settings-check', { admin: true }), item('/clients', { admin: true }), item('/wall')].filter(vis) },
+      ].filter(vis) },
       { id: 'data', title: 'Data', items: [
         item('/databases', { admin: true, id: 'databases', children: [{ label: 'Browse and edit', path: '/databases', match: (p) => p === '/databases' }, { label: 'Clusters', path: '/connections', match: () => false }] }),
         item('/backups'), item('/vault', { admin: true }),
       ].filter(vis) },
-      { id: 'operate', title: 'Operate', items: [item('/updates'), item('/activity'), item('/ledger'), item('/automation'), item('/host', { admin: true })].filter(vis) },
+      { id: 'operate', title: 'Operations', items: [item('/updates'), item('/activity'), item('/ledger'), item('/automation'), item('/host', { admin: true })].filter(vis) },
       { id: 'settings', title: 'Settings', items: [item('/connections', { admin: true }), item('/users', { admin: true }), item('/account')].filter(vis) },
     ].map((s) => ({ ...s, items: s.items.filter(Boolean) })).filter((s) => s.items.length);
   }
@@ -57,10 +64,11 @@ export function makeSidebar(deps) {
     const id = node.id || `${depth}:${node.path}`;
     const active = node.match ? node.match(p) : node.path === p;
     const inside = isOn(node, p);
-    const expanded = hasKids && open.has(id);
+    // the service list opens only while you are among the services, so it never crowds the rest of the menu
+    const expanded = hasKids && (node.id === 'services' ? inside : open.has(id));
     const cls = `sb-row d${depth} ${active ? 'on' : ''} ${inside && !active ? 'in' : ''}`;
     const label = h('span', { class: 'sb-lb' }, node.label);
-    const lead = depth === 0 ? icon(node.icon, 18) : node.status ? orb(node.status) : h('i', { class: 'sb-dot' });
+    const lead = depth === 0 ? icon(node.icon, 16) : node.status ? orb(node.status) : h('i', { class: 'sb-dot' });
     const main = h('button', { class: 'sb-btn', type: 'button', 'aria-current': active ? 'page' : null, title: node.label, dataset: { path: node.path }, onclick: () => { if (hasKids && !expanded) { open.add(id); write(KEY, [...open]); } deps.go(node.path); } }, lead, label,
       node.pip && h('i', { class: 'pip', dataset: { pip: node.pip }, hidden: true }));
     const chev = hasKids && h('button', { class: `sb-chev ${expanded ? 'open' : ''}`, type: 'button', 'aria-label': `${expanded ? 'Collapse' : 'Expand'} ${node.label}`, 'aria-expanded': String(expanded), onclick: (e) => { e.stopPropagation(); toggle(id); } }, icon('chevron', 14));
@@ -84,7 +92,10 @@ export function makeSidebar(deps) {
     if (navigated) { lastP = p; secs.forEach((s) => openAround(s.items, p)); write(KEY, [...open]); }
     clear(tree);
     secs.forEach((s) => {
-      tree.append(h('div', { class: 'sb-sec' }, h('div', { class: 'sb-title' }, s.title), s.items.map((n) => row(n, 0, p))));
+      // every group but the first folds away; the group holding the page you are on always shows
+      const here = s.items.some((n) => isOn(n, p)); const shut = s.title && shutSecs.has(s.id) && !here;
+      const head = s.title ? h('button', { class: 'sb-title', type: 'button', 'aria-expanded': String(!shut), onclick: () => { if (shutSecs.has(s.id)) shutSecs.delete(s.id); else shutSecs.add(s.id); write(SHUT, [...shutSecs]); paint(true); } }, h('span', {}, s.title), icon('chevron', 12)) : null;
+      tree.append(h('div', { class: `sb-sec ${shut ? 'shut' : ''}` }, head, shut ? null : s.items.map((n) => row(n, 0, p))));
     });
     tree.scrollTop = keep;
     if (navigated) requestAnimationFrame(() => tree.querySelector('.sb-row.on')?.scrollIntoView({ block: 'nearest' }));
@@ -93,16 +104,16 @@ export function makeSidebar(deps) {
     deps.afterPaint?.();
   }
 
-  const collapseBtn = h('button', { class: 'sb-icon', type: 'button', 'aria-label': 'Shrink or widen the menu', title: 'Shrink or widen the menu', onclick: () => { collapsed = !collapsed; write(COLLAPSE, collapsed); paint(true); } }, icon('menu', 18));
-  const themeBtn = h('button', { class: 'sb-icon', type: 'button', 'aria-label': 'Switch theme', title: 'Switch theme', onclick: () => { deps.theme(); deps.paintTheme?.(); } }, icon('sun', 18));
-  const lookBtn = h('button', { class: 'sb-icon', type: 'button', 'aria-label': 'Console look and color', title: 'Look and color', onclick: () => deps.openAppearance() }, icon('palette', 18));
-  const outBtn = h('button', { class: 'sb-icon', type: 'button', 'aria-label': 'Sign out', title: 'Sign out', onclick: () => deps.signOut() }, icon('logout', 18));
-  const search = h('button', { class: 'sb-search', type: 'button', 'aria-label': 'Search and jump', onclick: () => deps.palette() }, icon('search', 16), h('span', { class: 'sb-lb' }, 'Search'), h('kbd', { class: 'sb-lb' }, '/'));
-  const brand = h('a', { class: 'sb-brand', href: '#/', 'aria-label': 'DevX Harbor home' }, h('span', { class: 'logo' }, flagMark()), h('span', { class: 'wm sb-lb' }, h('b', {}, 'DevX Harbor'), h('small', {}, 'Port of DevX')));
-  const onboard = deps.getMe().admin ? h('button', { class: 'sb-cta', type: 'button', onclick: () => deps.go('/onboard'), title: 'Onboard repo' }, icon('plus', 16), h('span', { class: 'sb-lb' }, 'Onboard repo')) : null;
+  const collapseBtn = h('button', { class: 'sb-icon', type: 'button', 'aria-label': 'Shrink or widen the menu', title: 'Shrink or widen the menu', onclick: () => { collapsed = !collapsed; write(COLLAPSE, collapsed); paint(true); } }, icon('menu', 16));
+  const themeBtn = h('button', { class: 'sb-icon', type: 'button', 'aria-label': 'Switch between light and dark', title: 'Light or dark', onclick: () => { deps.theme(); deps.paintTheme?.(); } }, icon('sun', 16));
+  const outBtn = h('button', { class: 'sb-icon', type: 'button', 'aria-label': 'Sign out', title: 'Sign out', onclick: () => deps.signOut() }, icon('logout', 16));
+  const search = h('button', { class: 'sb-search', type: 'button', 'aria-label': 'Search and jump', onclick: () => deps.palette() }, icon('search', 14), h('span', { class: 'sb-lb' }, 'Search'), h('kbd', { class: 'sb-lb' }, '/'));
+  const brand = h('a', { class: 'sb-brand', href: '#/', 'aria-label': 'DevX Harbor home' }, h('span', { class: 'logo' }, flagMark()), h('span', { class: 'wm sb-lb' }, h('b', {}, 'DevX Harbor')));
+  const name = String(deps.getMe().user || 'you'); const nice = name.charAt(0).toUpperCase() + name.slice(1);
+  const who = h('div', { class: 'sb-who' }, h('span', { class: 'sb-av', 'aria-hidden': 'true' }, nice.charAt(0)), h('span', { class: 'sb-lb sb-whoname' }, h('b', {}, nice), live));
 
-  el.append(h('div', { class: 'sb-head' }, brand, collapseBtn), search, onboard, tree,
-    h('div', { class: 'sb-foot' }, live, h('div', { class: 'sb-tools' }, lookBtn, themeBtn, outBtn)));
+  el.append(h('div', { class: 'sb-head' }, brand, collapseBtn), search, tree,
+    h('div', { class: 'sb-foot' }, who, h('div', { class: 'sb-tools' }, themeBtn, outBtn)));
   paint();
   return { el, paint, live };
 }

@@ -72,7 +72,7 @@ export function ledgerPage(ctx) {
       r.totals && h('tfoot', {}, h('tr', {}, cols.map((c, i) => h('td', { class: c.num ? 'num' : '' }, i === 0 ? 'Total' : cell(c, r.totals[c.key]))))));
     clear(out).append(h('section', { class: 'panel hud', style: { padding: '14px', display: 'grid', gap: '8px' } },
       h('h2', {}, r.title || 'Report'),
-      h('p', { class: 'muted' }, `${(r.total ?? rows.length).toLocaleString('en-AE')} rows · ${(ms / 1000).toFixed(1)} s`, r.note ? ` · ${r.note}` : ''),
+      h('p', { class: 'muted' }, `${(r.total ?? rows.length).toLocaleString('en-AE')} rows, ${(ms / 1000).toFixed(1)} s`, r.note ? `, ${r.note}` : ''),
       h('div', { style: { overflowX: 'auto' } }, table)));
   }
 

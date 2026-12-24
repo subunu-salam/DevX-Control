@@ -27,20 +27,20 @@ export const motion = {
     const vh = innerHeight;
     const first = nodes.filter((n) => n.getBoundingClientRect().top < vh * 0.95);
     const rest = nodes.filter((n) => !first.includes(n));
-    // a camera glide: each plate rises out of the dark from further away, tipped back like a sign over the water,
-    // and settles in reading order
-    const from = { y: 46, z: -240, rotationX: 12, opacity: 0, transformPerspective: 1600, transformOrigin: '50% 100%' };
-    const to = { y: 0, z: 0, rotationX: 0, opacity: 1, duration: 0.95, ease: 'power4.out', clearProps: 'transform,opacity' };
-    g.fromTo(first, from, { ...to, stagger: 0.07, delay: 0.05 });
+    // a short settle in reading order: enough to show the page arrived, never enough to wait for
+    const from = { y: 8, opacity: 0 };
+    const to = { y: 0, opacity: 1, duration: 0.42, ease: 'power3.out', clearProps: 'transform,opacity' };
+    g.fromTo(first, from, { ...to, stagger: 0.035 });
     if (rest.length && window.ScrollTrigger) {
       g.set(rest, from);
-      window.ScrollTrigger.batch(rest, { start: 'top 94%', once: true, onEnter: (els) => g.to(els, { ...to, stagger: 0.07 }) });
+      window.ScrollTrigger.batch(rest, { start: 'top 94%', once: true, onEnter: (els) => g.to(els, { ...to, stagger: 0.035 }) });
     } else if (rest.length) g.fromTo(rest, from, { ...to, stagger: 0.05, delay: 0.2 });
   },
 
   /** Decode-style text reveal for [data-decode]. */
   decode(root) {
-    if (reduce) return;
+    // scrambled-letter reveals read as a gimmick in a console: the text simply shows
+    if (reduce || true) return;
     root.querySelectorAll('[data-decode]').forEach((el) => {
       if (el.dataset.dc) return; el.dataset.dc = '1';
       const final = el.textContent, chars = 'ABCDEF0123456789<>/#$%&';

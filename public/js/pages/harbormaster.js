@@ -77,7 +77,7 @@ export function harbormasterPage(ctx) {
   }
   function paintCrew() {
     if (!t) { clear(crew).append(h('p', { class: 'muted small' }, 'Team chat is not available.')); return; }
-    const step = (n, done, title, ...body) => h('div', { class: `hm-step ${done ? 'done' : ''}` }, h('b', {}, done ? '✓' : String(n)), h('div', {}, h('strong', {}, title), ...body));
+    const step = (n, done, title, ...body) => h('div', { class: `hm-step ${done ? 'done' : ''}` }, h('b', {}, done ? icon('check', 14) : String(n)), h('div', {}, h('strong', {}, title), ...body));
     const tok = h('input', { class: 'field', type: 'password', autocomplete: 'off', placeholder: t.token ? 'Saved. Paste a new one to replace it' : '123456789:AA... from @BotFather' });
     const saveTok = actionBtn({ ic: 'check', label: 'Save token', sm: true, onClick: async () => { if (!tok.value) return; try { await api('/harbor/channels', { method: 'PUT', body: { telegramToken: tok.value } }); tok.value = ''; toast('Bot token saved', 'ok'); load(); } catch (e) { toast(e.message, 'bad'); } } });
     const connect = actionBtn({ ic: 'bolt', label: t.connected ? 'Reconnect' : 'Connect the bot', cls: 'primary', sm: true, disabled: !t.token, onClick: async () => { try { t = await api('/harbor/teamchat/connect', { method: 'POST' }); toast(`Connected @${t.bot}`, 'ok'); paintCrew(); } catch (e) { toast(e.message, 'bad'); } } });

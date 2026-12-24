@@ -6,15 +6,15 @@ export function mountAssistant() {
   const timers = new Set();
   const streams = new Set();
   let closed = true, busy = false, voice = false;
-  const fab = h('button', { class: 'dc-ai-fab', type: 'button', 'aria-label': 'Open DevX AI assistant', title: 'DevX AI' }, h('span', { class: 'dc-ai-orbit', 'aria-hidden': 'true' }, '✦'));
+  const fab = h('button', { class: 'dc-ai-fab', type: 'button', 'aria-label': 'Open DevX AI assistant', title: 'DevX AI' }, h('span', { class: 'dc-ai-orbit', 'aria-hidden': 'true' }, icon('sparkle', 18)));
   const overlay = h('div', { class: 'dc-ai-overlay', hidden: '' });
   const panel = h('section', { class: 'dc-ai-panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dc-ai-title' });
-  const head = h('header', { class: 'dc-ai-head' }, h('div', { class: 'dc-ai-brand' }, h('span', { class: 'dc-ai-mark', 'aria-hidden': 'true' }, '✦'), h('div', {}, h('strong', { id: 'dc-ai-title' }, 'DevX AI'), h('small', {}, 'Answers from your live fleet'))));
+  const head = h('header', { class: 'dc-ai-head' }, h('div', { class: 'dc-ai-brand' }, h('span', { class: 'dc-ai-mark', 'aria-hidden': 'true' }, icon('sparkle', 16)), h('div', {}, h('strong', { id: 'dc-ai-title' }, 'DevX AI'), h('small', {}, 'Answers from your live fleet'))));
   const voiceReplyBtn = h('button', { class: 'dc-ai-iconbtn', type: 'button', 'aria-label': 'Enable voice replies', title: 'Read replies aloud' }, '◖))');
   const close = h('button', { class: 'dc-ai-iconbtn', type: 'button', 'aria-label': 'Close assistant', title: 'Close' }, icon('x', 18));
   head.append(h('div', { class: 'dc-ai-head-actions' }, voiceReplyBtn, close));
   const messages = h('div', { class: 'dc-ai-messages', 'aria-live': 'polite', 'aria-relevant': 'additions text' });
-  const welcome = h('div', { class: 'dc-ai-welcome' }, h('span', { class: 'dc-ai-eyebrow' }, 'FLEET AWARE · SKILL AUGMENTED'), h('h2', {}, 'What can I help you build?'), h('p', {}, 'Ask about your apps, fleet health, design, code or deployment workflow. I can see the current screen and recent activity.'));
+  const welcome = h('div', { class: 'dc-ai-welcome' }, h('span', { class: 'dc-ai-eyebrow' }, 'Knows your fleet'), h('h2', {}, 'What can I help you build?'), h('p', {}, 'Ask about your apps, fleet health, design, code or deployment workflow. I can see the current screen and recent activity.'));
   messages.append(welcome);
   const input = h('textarea', { class: 'dc-ai-input', rows: '1', maxlength: '6000', placeholder: 'Message DevX AI…', 'aria-label': 'Message DevX AI' });
   const resizeComposer = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 130)}px`; };

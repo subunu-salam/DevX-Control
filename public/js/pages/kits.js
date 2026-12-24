@@ -25,7 +25,7 @@ export function kitGallery({ onOpen, activeId = () => null, items = KITS, famili
     const dots = (isDna(k) ? dnaDots(k) : [k.bgBase || k.bg, k.surfaceBase || k.surface, k.text, k.accent]).map((c) => h('i', { style: { background: /^#/.test(c) ? c : k.bgBase || '#888' } }));
     return h('button', { class: `kt-card${activeId() === k.id ? ' on' : ''}`, role: 'listitem', 'aria-label': `Preview ${k.name}`, onclick: () => onOpen(k) },
       h('div', { class: 'kt-box' }, h('iframe', Object.assign({ title: '', sandbox: isDna(k) ? 'allow-scripts' : '', loading: 'lazy', tabindex: '-1' }, isDna(k) ? { src: `/api/v1/dna/thumb?d=${encodeURIComponent(k.id)}` } : { srcdoc: kitThumb(k) }))),
-      h('div', { class: 'kt-cap' }, h('b', {}, k.name), h('span', { class: 'kt-dots' }, ...dots), h('small', { class: 'muted' }, `${k.family} · ${k.mode}`)));
+      h('div', { class: 'kt-cap' }, h('b', {}, k.name), h('span', { class: 'kt-dots' }, ...dots), h('small', { class: 'muted' }, `${k.family}, ${k.mode}`)));
   }
   function paint() {
     const list = all(); clear(grid);

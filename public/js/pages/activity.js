@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { eventRow, emptyState } from './shared.js';
 
 export function activityPage(ctx) {
-  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Activity' }]);
+  ctx.crumbs([{ label: 'Command center', href: '#/' }, { label: 'Activity' }]);
   const names = Object.fromEntries(ctx.fleet.apps.map((a) => [a.id, a.name]));
   const list = h('div', { class: 'events' });
   let before = null, filter = 'all', all = [];
