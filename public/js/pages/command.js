@@ -16,10 +16,12 @@ export function commandPage(ctx) {
   const pill = h('a', { class: 'hc-pill', href: '#/incidents' });
   const title = h('h1', { class: 'hc-title' }); const when = h('p', { class: 'hc-when' });
   const legend = h('div', { class: 'hc-legend' }, h('span', {}, h('i', { class: 'sw ship' }), 'Ship: a live project'), h('span', {}, h('i', { class: 'sw far' }), 'Further out: slower'), h('span', {}, h('i', { class: 'sw down' }), 'Sinking: down'));
-  const scene = h('section', { class: 'hc-scene', 'aria-label': 'Live harbor map' }, stage.el, h('div', { class: 'hc-shade', 'aria-hidden': 'true' }), h('div', { class: 'hc-hero' }, when, title, pill), legend);
+  const scene = h('section', { class: 'hc-scene', 'aria-label': 'Live harbor map' }, stage.el, h('div', { class: 'hc-shade', 'aria-hidden': 'true' }), legend);
+  // the headline sits on the page band above the harbour, like every other page title
+  const head = h('header', { class: 'page-head hc-head' }, h('div', {}, when, title), pill);
   const strip = h('section', { class: 'hc-strip', 'aria-label': 'Readings' });
   const attention = h('div', { class: 'hc-list' }); const watch = h('div'); const activity = h('ul', { class: 'hc-log' }); const table = h('tbody');
-  const el = h('div', { class: 'hc' }, scene, strip,
+  const el = h('div', { class: 'hc' }, head, scene, strip,
     h('div', { class: 'hc-grid' },
       h('section', { class: 'panel hc-att' }, h('div', { class: 'panel-head' }, h('h2', {}, 'Needs attention'), h('span', { class: 'grow' }), h('a', { class: 'btn sm', href: '#/incidents' }, 'Incident room')), attention),
       h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h2', {}, 'Harbormaster'), h('span', { class: 'grow' }), ctx.me.admin ? h('a', { class: 'btn sm', href: '#/harbormaster' }, 'Open') : ''), watch),

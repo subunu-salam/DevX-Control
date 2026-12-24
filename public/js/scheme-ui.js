@@ -40,7 +40,7 @@ export function schemePicker({ dock = false } = {}) {
 function setMode(mode) {
   document.documentElement.classList.add('theme-switching');
   document.documentElement.dataset.theme = mode;
-  try { localStorage.setItem('dc-theme', mode); } catch { /* ignore */ }
+  try { localStorage.setItem('hb-theme', mode); } catch { /* ignore */ }
   requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching'));
 }
 

@@ -1,6 +1,7 @@
 // Desktop navigation: a floating vertical panel on the left with every page one click away and submenus where they help.
 // (Phones and narrow windows keep the top pill and the bottom dock.)
 import { h, clear, icon, orb , flagMark } from './ui.js';
+import { lookFor } from './dress.js';
 
 const KEY = 'dc-side-open';
 const COLLAPSE = 'dc-side-collapsed';
@@ -72,7 +73,7 @@ export function makeSidebar(deps) {
     const main = h('button', { class: 'sb-btn', type: 'button', 'aria-current': active ? 'page' : null, title: node.label, dataset: { path: node.path }, onclick: () => { if (hasKids && !expanded) { open.add(id); write(KEY, [...open]); } deps.go(node.path); } }, lead, label,
       node.pip && h('i', { class: 'pip', dataset: { pip: node.pip }, hidden: true }));
     const chev = hasKids && h('button', { class: `sb-chev ${expanded ? 'open' : ''}`, type: 'button', 'aria-label': `${expanded ? 'Collapse' : 'Expand'} ${node.label}`, 'aria-expanded': String(expanded), onclick: (e) => { e.stopPropagation(); toggle(id); } }, icon('chevron', 14));
-    const out = [h('div', { class: cls }, main, chev)];
+    const out = [h('div', { class: cls, style: depth === 0 && node.path ? { '--hue': lookFor(node.path)[0][0] } : {} }, main, chev)];
     if (expanded) out.push(h('div', { class: 'sb-sub', role: 'group', 'aria-label': node.label }, node.children.map((c) => row(c, depth + 1, p))));
     return out;
   }

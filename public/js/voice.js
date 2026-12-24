@@ -86,6 +86,8 @@ export function mountVoice({ greet = false } = {}) {
   const drawer = h('aside', { class: 'vx-drawer', 'aria-label': 'Conversation log', hidden: '' }, h('div', { class: 'vx-drawer-h' }, h('b', {}, 'Log'), h('a', { href: '#/memory', onclick: () => toggle(false) }, 'Open memory')), log);
   const layer = h('section', { class: 'vx-layer', role: 'dialog', 'aria-label': 'Harbormaster', hidden: '' },
     h('div', { class: 'vx-shade', 'aria-hidden': 'true' }),
+    // the lighthouse: its beam sweeps the room, faster while Harbormaster speaks
+    h('div', { class: 'vx-light', 'aria-hidden': 'true' }, h('i', { class: 'vx-cone' }), h('span', { class: 'vx-tower' }, LAMP())),
     h('header', { class: 'vx-top' }, h('div', { class: 'vx-id' }, h('span', { class: 'vx-mark' }, LAMP()), h('div', {}, h('strong', {}, 'Harbormaster'), status)), meeting, h('div', { class: 'vx-tools' }, voiceBtn, logBtn, closeBtn)),
     plates, drawer,
     h('div', { class: 'vx-bottom' }, heard, speaker, caption, saved, canvas, aiNote, form, hint));

@@ -1,4 +1,5 @@
 // App shell: auth gate, router, polling, theme, command palette wiring.
+import { dress } from './dress.js';
 import { schemePicker, openAppearance } from './scheme-ui.js';
 import { h, clear, icon, toast, fmt, $, modal , flagMark } from './ui.js';
 import { api, setCsrf, setUnauthHandler } from './api.js';
@@ -87,7 +88,7 @@ function theme(next) {
   const val = next || (cur === 'dark' ? 'light' : 'dark');
   document.documentElement.classList.add('theme-switching');
   document.documentElement.dataset.theme = val;
-  try { localStorage.setItem('dc-theme', val); } catch { /* ignore */ }
+  try { localStorage.setItem('hb-theme', val); } catch { /* ignore */ }
   void document.documentElement.offsetHeight;
   requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching')));
   return val;
@@ -253,6 +254,7 @@ function renderPage() {
   else page = commandPage(ctx);
   state.page = page;
   clear(shell.main).append(page.el);
+  dress(shell.main.parentElement, shell.main, p);
   document.title = `${page.title || 'Overview'} - DevX Harbor`;
   paintChrome();
   window.scrollTo(0, 0);
