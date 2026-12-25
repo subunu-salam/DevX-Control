@@ -11,10 +11,10 @@ export function hmMark(cls = '') {
   s.innerHTML = `
   <defs>
     <linearGradient id="${id}g" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#4ef0b4"/><stop offset=".5" stop-color="#10b981"/><stop offset="1" stop-color="#046c4e"/>
+      <stop offset="0" stop-color="#22c48c"/><stop offset=".55" stop-color="#0b7d5a"/><stop offset="1" stop-color="#053d2d"/>
     </linearGradient>
     <radialGradient id="${id}s" cx="32" cy="8" r="34" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="${id}bl" x1="32" y1="0" x2="4" y2="0" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#fff4d6" stop-opacity=".9"/><stop offset="1" stop-color="#fff4d6" stop-opacity="0"/>

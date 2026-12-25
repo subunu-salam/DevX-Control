@@ -173,7 +173,11 @@ function buildShell() {
   const watch = h('a', { class: 'tb-watch', href: '#/harbormaster', title: 'Harbormaster' }, h('i'), h('span', {}, 'Harbormaster'));
   const tbSearch = h('button', { class: 'tb-search', type: 'button', onclick: () => palette() }, icon('search', 14), h('span', {}, 'Search'), h('kbd', {}, 'Ctrl K'));
   const ask = h('button', { class: 'tb-ask', type: 'button', onclick: () => document.querySelector('.vx-fab')?.click() }, icon('sparkle', 14), h('span', {}, 'Ask Harbormaster'));
-  const topbar = h('header', { class: 'topbar' }, crumbs, h('div', { class: 'tb-right' }, tbSearch, watch, bell, ask));
+  // day and night: the whole console and the harbour follow it
+  const dayNight = h('button', { class: 'tb-mode', type: 'button', onclick: () => { theme(); paintTheme(); } });
+  const paintMode = () => { const dark = document.documentElement.dataset.theme === 'dark'; clear(dayNight).append(icon(dark ? 'sun' : 'moon', 16)); dayNight.setAttribute('aria-label', dark ? 'Switch to day mode' : 'Switch to night mode'); dayNight.title = dark ? 'Day mode' : 'Night mode'; };
+  new MutationObserver(paintMode).observe(document.documentElement, { attributeFilter: ['data-theme'] }); paintMode();
+  const topbar = h('header', { class: 'topbar' }, crumbs, h('div', { class: 'tb-right' }, tbSearch, watch, dayNight, bell, ask));
   const el = h('div', { class: 'shell' }, spaceBg(), bar, side.el, h('div', { class: 'main-col' }, topbar, main), dock);
   const paintTheme = () => { const dark = document.documentElement.dataset.theme === 'dark'; clear(themeBtn).append(icon(dark ? 'sun' : 'moon', 18), h('span', {}, h('b', {}, dark ? 'Light theme' : 'Dark theme'))); };
   paintTheme();

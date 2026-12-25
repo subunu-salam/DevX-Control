@@ -87,10 +87,9 @@ export function mountVoice({ greet = false } = {}) {
   const layer = h('section', { class: 'vx-layer', role: 'dialog', 'aria-label': 'Harbormaster', hidden: '' },
     h('div', { class: 'vx-shade', 'aria-hidden': 'true' }),
     // the lighthouse: its beam sweeps the room, faster while Harbormaster speaks
-    h('div', { class: 'vx-light', 'aria-hidden': 'true' }, h('i', { class: 'vx-cone' }), h('span', { class: 'vx-tower' }, hmMark())),
     h('header', { class: 'vx-top' }, h('div', { class: 'vx-id' }, h('span', { class: 'vx-mark' }, hmMark()), h('div', {}, h('strong', {}, 'Harbormaster'), status)), meeting, h('div', { class: 'vx-tools' }, voiceBtn, logBtn, closeBtn)),
     plates, drawer,
-    h('div', { class: 'vx-bottom' }, heard, speaker, caption, saved, canvas, aiNote, form, hint));
+    h('div', { class: 'vx-bottom' }, h('div', { class: 'vx-light', 'aria-hidden': 'true' }, h('i', { class: 'vx-cone' }), h('span', { class: 'vx-tower' }, hmMark())), heard, speaker, caption, saved, canvas, aiNote, form, hint));
   document.body.append(fab, layer);
 
   const setStatus = (t, s) => { status.textContent = t; layer.dataset.s = s || ''; fab.dataset.s = s || ''; wave.mode(s === 'listen' ? 'listen' : s === 'speak' ? 'speak' : s === 'think' ? 'think' : 'idle'); };

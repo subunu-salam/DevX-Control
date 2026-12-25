@@ -15,6 +15,7 @@ function silkLayer() {
   svg.innerHTML = `
   <defs>
     <linearGradient id="dxs1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#e8f1ee" stop-opacity=".16"/><stop offset=".6" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="dxs1d" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b1512" stop-opacity="0"/><stop offset=".45" stop-color="#0b1512" stop-opacity=".07"/><stop offset=".6" stop-color="#0b1512" stop-opacity=".03"/><stop offset="1" stop-color="#0b1512" stop-opacity="0"/></linearGradient>
     <linearGradient id="dxs2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981" stop-opacity="0"/><stop offset=".5" stop-color="#10b981" stop-opacity=".16"/><stop offset="1" stop-color="#10b981" stop-opacity="0"/></linearGradient>
     <filter id="dxsb" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="18"/></filter>
   </defs>

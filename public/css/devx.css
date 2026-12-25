@@ -360,3 +360,136 @@ html:root[data-theme] body .vx-input:focus-visible { outline: none !important; }
 /* the legend sits at the top of the harbour so it never covers a ship's name */
 html:root[data-theme] .hc-legend { top: 18px !important; bottom: auto !important; right: 20px !important; padding: 7px 12px; border-radius: 999px; background: rgba(10, 11, 11, .6); border: 1px solid var(--line); -webkit-backdrop-filter: blur(8px) !important; backdrop-filter: blur(8px) !important; }
 html:root[data-theme] .stat-strip { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)) !important; }
+
+/* ================================================================ Command center: Harbormaster beside the headline */
+html:root[data-theme] .hc-head { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(340px, 440px); align-items: end; gap: 28px; padding: 22px 0 6px !important; }
+html:root[data-theme] .hc-head-text { display: grid; gap: 10px; justify-items: start; align-self: center; }
+.hc-chat { display: flex; flex-direction: column; height: 300px; border-radius: 20px; background: var(--card); border: 1px solid var(--dx-line); box-shadow: var(--edge), 0 30px 70px -40px rgba(16, 185, 129, .55); -webkit-backdrop-filter: blur(18px) !important; backdrop-filter: blur(18px) !important; overflow: hidden; }
+.hcc-head { display: flex; align-items: center; gap: 11px; padding: 12px 14px; border-bottom: 1px solid var(--line-soft); }
+.hcc-mark { width: 36px; height: 36px; flex: none; border-radius: 50%; box-shadow: 0 0 0 2px var(--dx-line); }
+.hcc-mark .hm-mark { width: 36px; height: 36px; }
+.hcc-id { display: grid; line-height: 1.2; flex: 1; min-width: 0; }
+.hcc-id b { font: 700 14.5px var(--f-body); color: var(--text); }
+.hcc-status { display: inline-flex; align-items: center; gap: 6px; font: 500 12px var(--f-body); color: var(--text-3); }
+.hcc-status i { width: 6px; height: 6px; border-radius: 50%; background: var(--dx); box-shadow: 0 0 8px var(--dx); }
+.hcc-open { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--raise); color: var(--text-2); font: 600 12.5px var(--f-body); cursor: pointer; transition: color .2s, border-color .2s; }
+.hcc-open:hover { color: var(--text); border-color: var(--dx-line); }
+.hcc-log { list-style: none; margin: 0; padding: 12px 14px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
+.hcc-msg { display: flex; } .hcc-msg p { margin: 0; max-width: 88%; padding: 8px 12px; border-radius: 14px; font: 450 13px/1.5 var(--f-body); }
+.hcc-msg.hm p { background: var(--raise); color: var(--text); border-top-left-radius: 4px; }
+.hcc-msg.me { justify-content: flex-end; } .hcc-msg.me p { background: linear-gradient(180deg, #2fd99a, #10b981); color: #03140d; font-weight: 600; border-top-right-radius: 4px; }
+.hcc-msg.wait p { padding: 10px 14px; } .hcc-msg .vx-dots i { width: 6px; height: 6px; background: var(--dx-2); }
+.hcc-chips { display: flex; gap: 6px; padding: 0 14px 8px; overflow-x: auto; scrollbar-width: none; }
+.hcc-chips[hidden] { display: none; }
+.hcc-chip { flex: none; height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-2); font: 550 12px var(--f-body); cursor: pointer; transition: all .2s; }
+.hcc-chip:hover { border-color: var(--dx-line); color: var(--dx-2); background: var(--dx-soft); }
+.hcc-form { display: flex; align-items: center; gap: 6px; margin: 0 10px 10px; padding: 5px; border-radius: 999px; background: var(--inset); border: 1px solid var(--line-strong); }
+.hcc-form:focus-within { border-color: var(--dx-line); box-shadow: 0 0 0 4px rgba(16, 185, 129, .12); }
+.hcc-mic, .hcc-send { width: 32px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
+.hcc-mic { background: var(--dx-soft); color: var(--dx-2); } .hcc-mic.on { background: var(--bad); color: #fff; animation: vx-listen 1.4s ease-out infinite; } .hcc-mic[hidden] { display: none; }
+.hcc-send { background: linear-gradient(180deg, #3ee8a8, #10b981); color: #03140d; }
+.hcc-input { flex: 1; min-width: 0; height: 32px; border: 0; background: transparent; color: var(--text); font: 450 13.5px var(--f-body); padding: 0 6px; }
+.hcc-input::placeholder { color: var(--text-3); } html:root[data-theme] body .hcc-input:focus-visible { outline: none !important; }
+@media (max-width: 1100px) { html:root[data-theme] .hc-head { grid-template-columns: 1fr; } .hc-chat { height: 280px; } }
+
+/* the DevX logo in the workspace block, the day and night switch */
+html:root[data-theme] .sb-space-av { background: #f4f6f5 !important; color: #0a0b0b !important; padding: 5px; box-shadow: inset 0 0 0 1px rgba(10, 20, 15, .06); }
+html:root[data-theme] .sb-space-av .dx-logo { width: 100%; height: 100%; display: block; }
+html:root[data-theme] .tb-mode { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--raise); color: var(--text-2); cursor: pointer; transition: transform .4s var(--ease), color .2s, border-color .2s; }
+html:root[data-theme] .tb-mode:hover { color: var(--dx-2); border-color: var(--dx-line); transform: rotate(-25deg); }
+html:root[data-theme] .sb-tools [aria-label="Switch between light and dark"] { display: inline-grid !important; }
+
+/* Harbormaster's lighthouse sits in the column above the subtitles, with room to breathe */
+.vx-bottom { gap: 12px !important; }
+.vx-light { position: relative !important; left: auto !important; top: auto !important; width: 104px !important; height: 104px !important; margin: 0 0 22px; flex: none; }
+.vx-cone { left: calc(52px - 90vmax) !important; top: calc(52px - 90vmax) !important; }
+.vx-tower { position: absolute !important; left: 0 !important; top: 0 !important; width: 104px !important; height: 104px !important; }
+.vx-tower .hm-mark { width: 104px; height: 104px; }
+html:root[data-theme] .vx-tower { box-shadow: 0 0 0 2px rgba(255, 255, 255, .55), 0 0 0 12px rgba(16, 185, 129, .07), 0 20px 50px -14px rgba(16, 185, 129, .55) !important; animation: dx-halo2 4s ease-in-out infinite !important; }
+@keyframes dx-halo2 { 50% { box-shadow: 0 0 0 2px rgba(255, 255, 255, .65), 0 0 0 18px rgba(16, 185, 129, .08), 0 20px 60px -12px rgba(16, 185, 129, .7); } }
+.vx-speaker { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px; border-radius: 999px; background: var(--dx-soft); border: 1px solid var(--dx-line); font: 650 12px var(--f-body) !important; letter-spacing: .01em; }
+.vx-caption { font-weight: 650 !important; color: var(--text) !important; max-width: 900px !important; line-height: 1.3 !important; }
+.vx-plates { top: 78px !important; }
+@media (max-height: 820px) { .vx-plates { display: none !important; } }
+
+/* ================================================================ Day mode: the same console in daylight */
+html:root[data-theme="light"] {
+  --bg: #f2f5f4; --rail: rgba(255, 255, 255, .86); --panel: #ffffff; --panel-2: #f8faf9; --raise: rgba(10, 30, 22, .05); --inset: #ffffff; --hover: rgba(10, 30, 22, .04);
+  --text: #0b1512; --text-2: #4a5853; --text-3: #7d8a85;
+  --line: rgba(10, 30, 22, .09); --line-soft: rgba(10, 30, 22, .06); --line-strong: rgba(10, 30, 22, .15); --glass-line: rgba(10, 30, 22, .09);
+  --dx-2: #059669; --dx-soft: rgba(16, 185, 129, .1); --dx-line: rgba(5, 150, 105, .3);
+  --ok-text: #047857; --ok-bg: rgba(16, 185, 129, .11); --warn-text: #9a6100; --warn-bg: rgba(245, 158, 11, .12); --warn-line: rgba(217, 119, 6, .3);
+  --bad-text: #c81e36; --bad-bg: rgba(240, 71, 92, .09); --bad-line: rgba(225, 29, 72, .3);
+  --card: linear-gradient(160deg, rgba(255, 255, 255, .94), rgba(250, 252, 251, .86) 62%);
+  --edge: 0 1px 2px rgba(10, 30, 22, .05), 0 22px 44px -28px rgba(10, 50, 35, .28);
+  --pop: 0 30px 60px -20px rgba(10, 40, 30, .3), 0 0 0 1px rgba(10, 30, 22, .08);
+  --key: #0b1512; --key-2: #1c2925; --key-ink: #ffffff;
+  color-scheme: light;
+}
+html:root[data-theme="light"] body { background: #f2f5f4 !important; }
+html:root[data-theme="light"] .dx-silk :is(.dx-r1, .dx-r2) { stroke: url(#dxs1d); }
+html:root[data-theme="light"] .dx-glow.a { background: radial-gradient(closest-side, rgba(16, 185, 129, .16), transparent); }
+html:root[data-theme="light"] .dx-glow.b { background: radial-gradient(closest-side, rgba(16, 185, 129, .1), transparent); }
+html:root[data-theme="light"] :is(h1, .page-head h1, .app-head h1, .page-head h1 *, .hc-head .hc-title, .hc-cell b, .stat .v, .sb-brand .wm b, .gate-wrap .gate-title, .gate-wrap h1) { color: var(--text) !important; }
+html:root[data-theme="light"] .hc-head .hc-title span:last-child { color: #9aa6a1 !important; }
+html:root[data-theme="light"] .hc-head .hc-when { color: #059669 !important; }
+html:root[data-theme="light"] .btn { background: #fff !important; border-color: var(--line-strong) !important; color: var(--text) !important; box-shadow: 0 1px 2px rgba(10, 30, 22, .05) !important; }
+html:root[data-theme="light"] .btn:hover { background: #fff !important; border-color: rgba(10, 30, 22, .28) !important; box-shadow: 0 8px 18px -10px rgba(10, 40, 30, .35) !important; }
+html:root[data-theme="light"] :is(.btn.primary, .cta) { background: linear-gradient(180deg, #2fd99a, #10b981) !important; color: #03140d !important; border-color: transparent !important; }
+html:root[data-theme="light"] .btn.ghost { background: transparent !important; box-shadow: none !important; border-color: transparent !important; color: var(--text-2) !important; }
+html:root[data-theme="light"] .page-head .btn:not(.primary) { background: #fff !important; color: var(--text) !important; }
+html:root[data-theme="light"] :is(.field, input.field, textarea.field, select.field, .gate-wrap .field) { background: #fff !important; }
+html:root[data-theme="light"] .seg { background: rgba(10, 30, 22, .04) !important; }
+html:root[data-theme="light"] .seg > :is([aria-pressed="true"], [aria-selected="true"], .on, [aria-current]) { background: #0b1512 !important; color: #fff !important; }
+html:root[data-theme="light"] [role="tablist"]:not(.seg) [role="tab"][aria-selected="true"] { color: var(--text) !important; }
+html:root[data-theme="light"] :is(.chip, .hud-tag) { background: rgba(10, 30, 22, .04) !important; }
+html:root[data-theme="light"] :is(.hc-cell, .stat-strip .stat):nth-child(1) { background: linear-gradient(160deg, #13201c, #0b1512) !important; }
+html:root[data-theme="light"] :is(.hc-cell, .stat-strip .stat):nth-child(1) :is(b, .v) { color: #fff !important; }
+html:root[data-theme="light"] :is(.hc-cell, .stat-strip .stat):nth-child(1) :is(.k, small, span) { color: rgba(255, 255, 255, .7) !important; }
+html:root[data-theme="light"] .hc-cell.bad:nth-child(1) b { color: #ff8a98 !important; }
+html:root[data-theme="light"] .dx-lean { background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 50%), rgba(16, 185, 129, .08), transparent 42%), var(--card) !important; }
+html:root[data-theme="light"] :is(.dialog, .sheet, .palette, .sysmenu, .menu, .pop, .toast) { background: rgba(255, 255, 255, .96) !important; color: var(--text) !important; }
+html:root[data-theme="light"] :is(.backdrop, .modal-back, .scrim) { background: rgba(10, 30, 22, .3) !important; }
+@media (min-width: 981px) {
+  html:root[data-theme="light"] .sidebar { background: rgba(255, 255, 255, .82) !important; }
+  html:root[data-theme="light"] .sb-row.on { background: #0b1512 !important; }
+  html:root[data-theme="light"] .sb-row.on .sb-btn, html:root[data-theme="light"] .sb-row.on .sb-btn svg, html:root[data-theme="light"] .sb-row.on .sb-chev { color: #fff !important; }
+  html:root[data-theme="light"] .sb-space { background: #fff; box-shadow: 0 1px 2px rgba(10, 30, 22, .05); }
+  html:root[data-theme="light"] .sb-space-av { box-shadow: inset 0 0 0 1px rgba(10, 30, 22, .1); }
+  html:root[data-theme="light"] :is(.sb-search, .sb-collapse) { background: #fff !important; }
+}
+html:root[data-theme="light"] .topbar { background: rgba(255, 255, 255, .72) !important; }
+html:root[data-theme="light"] :is(.tb-search, .topbar .tb-watch, .topbar .tb-bell, .tb-mode) { background: #fff !important; }
+html:root[data-theme="light"] .tb-ask { background: rgba(16, 185, 129, .1); color: #047857; }
+html:root[data-theme="light"] .hc-scene { border-color: rgba(10, 30, 22, .1) !important; box-shadow: 0 40px 80px -40px rgba(10, 40, 30, .45) !important; }
+html:root[data-theme="light"] .hc-shade { background: linear-gradient(180deg, rgba(255, 255, 255, 0) 70%, rgba(10, 30, 22, .25) 100%) !important; }
+html:root[data-theme="light"] .hc-legend { background: rgba(255, 255, 255, .85) !important; } html:root[data-theme="light"] .hc-legend span { color: var(--text-2) !important; }
+html:root[data-theme="light"] .sw.ship { background: #0b1512 !important; }
+html:root[data-theme="light"] .st-tag { background: rgba(255, 255, 255, .94) !important; color: #0b1512 !important; border-color: rgba(10, 30, 22, .08) !important; box-shadow: 0 8px 18px -8px rgba(10, 40, 30, .5) !important; }
+html:root[data-theme="light"] .st-tag span { color: #059669 !important; }
+html:root[data-theme="light"] .st-tag:is([data-s="down"], [data-s="crashing"]) { background: #e0344b !important; color: #fff !important; }
+html:root[data-theme="light"] .st-tag:is([data-s="down"], [data-s="crashing"]) span { color: rgba(255, 255, 255, .85) !important; }
+html:root[data-theme="light"] body .mem-tabs.mem-tabs { background: #fff !important; }
+html:root[data-theme="light"] .mem-tab[aria-selected="true"] { background: #0b1512 !important; color: #fff !important; }
+html:root[data-theme="light"] .mem-tab[aria-selected="true"] span { background: #fff !important; color: #0b1512 !important; }
+html:root[data-theme="light"] .gate-face { background: rgba(255, 255, 255, .92) !important; border-color: rgba(10, 30, 22, .08) !important; box-shadow: 0 40px 90px -30px rgba(10, 40, 30, .4) !important; }
+html:root[data-theme="light"] body .gate-wrap .gate-top b { color: var(--text) !important; }
+html:root[data-theme="light"] .gate-caption { background: rgba(255, 255, 255, .92) !important; color: var(--text) !important; }
+html:root[data-theme="light"] .hcc-mark { box-shadow: 0 0 0 2px rgba(5, 150, 105, .25); }
+/* Harbormaster in daylight */
+html:root[data-theme="light"] .vx-fab { background: rgba(255, 255, 255, .92) !important; color: var(--text) !important; box-shadow: 0 18px 40px -16px rgba(10, 40, 30, .45), 0 0 0 1px rgba(5, 150, 105, .25) !important; }
+html:root[data-theme="light"] .vx-layer { color: var(--text); }
+html:root[data-theme="light"] .vx-shade { background: #eef4f1 !important; }
+html:root[data-theme="light"] .vx-shade::before { background: radial-gradient(closest-side, rgba(16, 185, 129, .22), transparent) !important; }
+html:root[data-theme="light"] .vx-shade::after { background: radial-gradient(closest-side, rgba(56, 189, 248, .14), transparent) !important; }
+html:root[data-theme="light"] .vx-layer::before { background: radial-gradient(closest-side, rgba(16, 185, 129, .1), transparent) !important; }
+html:root[data-theme="light"] .vx-cone { background: conic-gradient(from 0deg, rgba(16, 185, 129, .14) 0deg, rgba(16, 185, 129, .05) 16deg, transparent 34deg, transparent 180deg, rgba(16, 185, 129, .1) 180deg, rgba(16, 185, 129, .03) 196deg, transparent 214deg, transparent 360deg) !important; }
+html:root[data-theme="light"] .vx-tower { box-shadow: 0 0 0 3px #fff, 0 0 0 14px rgba(16, 185, 129, .08), 0 20px 50px -14px rgba(5, 120, 85, .5) !important; }
+html:root[data-theme="light"] :is(.vx-id strong, .vx-caption, .vx-plate li b) { color: var(--text) !important; }
+html:root[data-theme="light"] .vx-tool { background: #fff !important; color: var(--text) !important; }
+html:root[data-theme="light"] .vx-tool[aria-pressed="true"]:nth-child(2) { background: #0b1512 !important; color: #fff !important; }
+html:root[data-theme="light"] :is(.vx-compose, .vx-drawer) { background: #fff !important; }
+html:root[data-theme="light"] .vx-send { background: #0b1512 !important; color: #fff !important; }
+html:root[data-theme="light"] .vx-heard { color: var(--text-2) !important; }
+html:root[data-theme="light"] .vx-hull { background: rgba(5, 150, 105, .45) !important; }
+html:root[data-theme="light"] .vx-log li.me small { color: var(--text) !important; }

@@ -1,6 +1,6 @@
 // Desktop navigation: a floating vertical panel on the left with every page one click away and submenus where they help.
 // (Phones and narrow windows keep the top pill and the bottom dock.)
-import { h, clear, icon, orb , flagMark } from './ui.js';
+import { h, clear, icon, orb , flagMark, dxLogo } from './ui.js';
 import { lookFor } from './dress.js';
 
 const KEY = 'dc-side-open';
@@ -110,7 +110,7 @@ export function makeSidebar(deps) {
   const outBtn = h('button', { class: 'sb-icon', type: 'button', 'aria-label': 'Sign out', title: 'Sign out', onclick: () => deps.signOut() }, icon('logout', 16));
   const search = h('button', { class: 'sb-search', type: 'button', 'aria-label': 'Search and jump', onclick: () => deps.palette() }, icon('search', 14), h('span', { class: 'sb-lb' }, 'Search'), h('kbd', { class: 'sb-lb' }, '/'));
   const brand = h('a', { class: 'sb-brand', href: '#/', 'aria-label': 'DevX Harbor home' }, h('span', { class: 'logo' }, flagMark()), h('span', { class: 'wm sb-lb' }, h('b', {}, 'DevX Harbor', h('i', { class: 'dx-dot' }, '.'))));
-  const space = h('a', { class: 'sb-space', href: '#/', title: 'DevX Technologies' }, h('span', { class: 'sb-space-av' }, 'DX'), h('span', { class: 'sb-lb sb-space-t' }, h('b', {}, 'DevX Technologies'), h('small', {}, 'Harbor workspace')));
+  const space = h('a', { class: 'sb-space', href: '#/', title: 'DevX Technologies' }, h('span', { class: 'sb-space-av' }, dxLogo()), h('span', { class: 'sb-lb sb-space-t' }, h('b', {}, 'DevX Technologies'), h('small', {}, 'Harbor workspace')));
   const collapseRow = h('button', { class: 'sb-collapse', type: 'button', onclick: () => { collapsed = !collapsed; write(COLLAPSE, collapsed); paint(true); } }, icon('menu', 15), h('span', { class: 'sb-lb' }, 'Collapse sidebar'));
   const name = String(deps.getMe().user || 'you'); const nice = name.charAt(0).toUpperCase() + name.slice(1);
   const who = h('div', { class: 'sb-who' }, h('span', { class: 'sb-av', 'aria-hidden': 'true' }, nice.charAt(0)), h('span', { class: 'sb-lb sb-whoname' }, h('b', {}, nice), live));

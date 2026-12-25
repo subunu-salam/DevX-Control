@@ -7,7 +7,8 @@ import * as T from '/vendor/three.module.min.js';
 const COAST = -24, REACH = 64; // the quay edge, and metres of water between the berth and the slowest project
 // night in DevX colours: a black sky that turns emerald at the horizon, a pale moon low over the sea, harbour lights on
 const DUSK = { skyTop: '#030706', skyLow: '#127a58', cool: '#0d2a21', haze: '#0b221a', sun: '#d9fff0', deep: '#020504', shallow: '#06140f', light: '#c6f7e1', hemiTop: '#46866f', hemiLow: '#0a1410', sunI: 1.25, hemiI: 1.15, lamps: 1, stars: 1 };
-const DAY = { skyTop: '#4f86bd', skyLow: '#f2cf9f', cool: '#a9c3da', haze: '#cdbca6', sun: '#ffe0b0', deep: '#13506a', shallow: '#2b7882', light: '#fff0d8', hemiTop: '#b8cbe6', hemiLow: '#5a4a38', sunI: 3.0, hemiI: 1.05, lamps: 0, stars: 0 };
+// day in DevX colours: a clear sky paling to mint at the horizon, a teal-green sea, white sunlight
+const DAY = { skyTop: '#6fa9d6', skyLow: '#e4f4ec', cool: '#bcd9d3', haze: '#d6e8e2', sun: '#fff7e6', deep: '#0d5a52', shallow: '#23887a', light: '#ffffff', hemiTop: '#c4dce8', hemiLow: '#4c5a4f', sunI: 2.8, hemiI: 1.1, lamps: 0, stars: 0 };
 // Real container paints, toned down: no brand colours.
 const BOX = ['#9c3b2a', '#1e3d63', '#2c6b6a', '#7c838b', '#c06a2b', '#cfcac0', '#3d6a3a', '#b8932f', '#6b2f2a', '#2f4f7a', '#8a8f94', '#a54d2c'];
 const HULL = ['#1c2733', '#5a1f1f', '#1f3550', '#23302a', '#2a2a2e', '#3b2a1e', '#16324a', '#4a1c26', '#2d3a44', '#1e2b25'];

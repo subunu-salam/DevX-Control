@@ -4,6 +4,7 @@
 import { h, clear, icon, fmt } from '../ui.js';
 import { api } from '../api.js';
 import { getStage } from '../stage.js';
+import { hmChat } from '../hm-chat.js';
 import { inView, position } from '../lib/fleetscale.js';
 
 const BAD = ['down', 'crashing'];
@@ -18,7 +19,7 @@ export function commandPage(ctx) {
   const legend = h('div', { class: 'hc-legend' }, h('span', {}, h('i', { class: 'sw ship' }), 'Ship: a live project'), h('span', {}, h('i', { class: 'sw far' }), 'Further out: slower'), h('span', {}, h('i', { class: 'sw down' }), 'Sinking: down'));
   const scene = h('section', { class: 'hc-scene', 'aria-label': 'Live harbor map' }, stage.el, h('div', { class: 'hc-shade', 'aria-hidden': 'true' }), legend);
   // the headline sits on the page band above the harbour, like every other page title
-  const head = h('header', { class: 'page-head hc-head' }, h('div', {}, when, title), pill);
+  const head = h('header', { class: 'page-head hc-head' }, h('div', { class: 'hc-head-text' }, when, title, pill), hmChat());
   const strip = h('section', { class: 'hc-strip', 'aria-label': 'Readings' });
   const attention = h('div', { class: 'hc-list' }); const watch = h('div'); const activity = h('ul', { class: 'hc-log' }); const table = h('tbody');
   const el = h('div', { class: 'hc' }, head, scene, strip,
