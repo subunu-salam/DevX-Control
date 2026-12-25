@@ -2,6 +2,7 @@
 // it speaks, a voice line runs across the water (sodium orange when it talks, harbour blue while it listens), and the
 // briefing rises as plates hanging in the air. It greets whoever signs in by name, listens, answers aloud, and remembers.
 // Speech runs in the browser (Chrome, Edge, Safari). Only the words heard are sent to Harbor; no audio leaves the device.
+import { hmMark } from './hm-mark.js';
 import { h, clear, toast } from './ui.js';
 import { api } from './api.js';
 
@@ -28,7 +29,6 @@ function when(d) {
 const svg = (html, cls) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls); s.innerHTML = html; return s; };
 const MIC = () => svg('<rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>');
 /** The mark: a lighthouse lamp with its beam, which sweeps while Harbormaster speaks. */
-const LAMP = () => svg('<g class="vx-beam"><path d="M12 7 L23 3.5 V10.5 Z" fill="currentColor" opacity=".35"/></g><path d="M9.2 21 L10.2 9 H13.8 L14.8 21 Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="9.6" y="4.6" width="4.8" height="4.4" rx="1" fill="currentColor"/><path d="M10.4 13.4 H13.6 M10.1 17.2 H13.9" stroke="currentColor" stroke-width="1.4"/>', 'vx-lamp');
 
 /* ---- the voice line across the water ---- */
 function makeWave(canvas) {
@@ -63,7 +63,7 @@ export function mountVoice({ greet = false } = {}) {
   const queue = []; let reveal = null;
 
   /* ---- launcher ---- */
-  const fab = h('button', { class: 'vx-fab', type: 'button', 'aria-label': 'Open Harbormaster', 'aria-expanded': 'false' }, h('span', { class: 'vx-fab-ring' }, LAMP()), h('span', { class: 'vx-fab-tag' }, 'Harbormaster'));
+  const fab = h('button', { class: 'vx-fab', type: 'button', 'aria-label': 'Open Harbormaster', 'aria-expanded': 'false' }, h('span', { class: 'vx-fab-ring' }, hmMark()), h('span', { class: 'vx-fab-tag' }, 'Harbormaster'));
 
   /* ---- the cinematic layer ---- */
   const status = h('span', { class: 'vx-status' }, 'Ready');
@@ -87,8 +87,8 @@ export function mountVoice({ greet = false } = {}) {
   const layer = h('section', { class: 'vx-layer', role: 'dialog', 'aria-label': 'Harbormaster', hidden: '' },
     h('div', { class: 'vx-shade', 'aria-hidden': 'true' }),
     // the lighthouse: its beam sweeps the room, faster while Harbormaster speaks
-    h('div', { class: 'vx-light', 'aria-hidden': 'true' }, h('i', { class: 'vx-cone' }), h('span', { class: 'vx-tower' }, LAMP())),
-    h('header', { class: 'vx-top' }, h('div', { class: 'vx-id' }, h('span', { class: 'vx-mark' }, LAMP()), h('div', {}, h('strong', {}, 'Harbormaster'), status)), meeting, h('div', { class: 'vx-tools' }, voiceBtn, logBtn, closeBtn)),
+    h('div', { class: 'vx-light', 'aria-hidden': 'true' }, h('i', { class: 'vx-cone' }), h('span', { class: 'vx-tower' }, hmMark())),
+    h('header', { class: 'vx-top' }, h('div', { class: 'vx-id' }, h('span', { class: 'vx-mark' }, hmMark()), h('div', {}, h('strong', {}, 'Harbormaster'), status)), meeting, h('div', { class: 'vx-tools' }, voiceBtn, logBtn, closeBtn)),
     plates, drawer,
     h('div', { class: 'vx-bottom' }, heard, speaker, caption, saved, canvas, aiNote, form, hint));
   document.body.append(fab, layer);

@@ -289,3 +289,22 @@ html:root[data-theme] .mem-tab { height: 46px !important; }
 html:root[data-theme="light"] body .gate-wrap :is(.gate-top, .gate-top *, .gate-lede, .gate-foot, .gate-foot *, .gate-lbl) { color: var(--text-2) !important; }
 html:root[data-theme="light"] body .gate-wrap .gate-top b, html:root[data-theme="light"] body .gate-wrap .gate-top strong { color: var(--text) !important; }
 html:root[data-theme="light"] body .gate-wrap .gate-clock { color: var(--accent) !important; }
+
+/* the Harbormaster emblem: the medallion is the mark, so no plate behind it */
+.hm-mark { display: block; width: 100%; height: 100%; overflow: visible; }
+.hm-mark .vx-beam { transform-origin: 32px 21.5px; transform-box: view-box; }
+.vx-fab-ring, .vx-mark, .vx-tower { background: none !important; padding: 0 !important; }
+.vx-fab-ring { width: 36px !important; height: 36px !important; box-shadow: 0 0 0 2px rgba(255, 255, 255, .55) !important; border-radius: 50% !important; }
+.vx-fab-ring .hm-mark { width: 36px; height: 36px; }
+.vx-mark { width: 38px !important; height: 38px !important; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .6) !important; border-radius: 50% !important; }
+.vx-mark .hm-mark { width: 38px; height: 38px; }
+.vx-tower { width: 124px !important; height: 124px !important; left: -62px !important; top: -62px !important; }
+.vx-tower .hm-mark { width: 124px; height: 124px; }
+:is(.vx-fab, .vx-layer) .hm-mark .vx-beam { animation: hm-sweep 3.2s ease-in-out infinite alternate; }
+:is(.vx-fab, .vx-layer)[data-s="speak"] .hm-mark .vx-beam { animation-duration: 1.2s; }
+@keyframes hm-sweep { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@media (prefers-reduced-motion: reduce) { .hm-mark .vx-beam { animation: none !important; } }
+.vx-tower { border-radius: 50% !important; box-shadow: 0 0 0 3px rgba(255, 255, 255, .9), 0 0 0 14px rgba(255, 255, 255, .08), 0 0 0 30px rgba(255, 255, 255, .035), 0 24px 70px -6px rgba(90, 75, 245, .95) !important; animation: hm-halo 3.6s ease-in-out infinite !important; }
+@keyframes hm-halo { 50% { box-shadow: 0 0 0 3px rgba(255, 255, 255, .95), 0 0 0 18px rgba(255, 255, 255, .1), 0 0 0 38px rgba(255, 255, 255, .04), 0 24px 80px -4px rgba(90, 75, 245, 1); } }
+.vx-mark { box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 6px 16px -6px rgba(0, 0, 0, .6) !important; }
+@media (prefers-reduced-motion: reduce) { .vx-tower { animation: none !important; } }
