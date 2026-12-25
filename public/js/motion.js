@@ -27,13 +27,13 @@ export const motion = {
     const vh = innerHeight;
     const first = nodes.filter((n) => n.getBoundingClientRect().top < vh * 0.95);
     const rest = nodes.filter((n) => !first.includes(n));
-    // a short settle in reading order: enough to show the page arrived, never enough to wait for
-    const from = { y: 8, opacity: 0 };
-    const to = { y: 0, opacity: 1, duration: 0.42, ease: 'power3.out', clearProps: 'transform,opacity' };
-    g.fromTo(first, from, { ...to, stagger: 0.035 });
+    // cards rise out of depth, tipped back, and settle face-on in reading order
+    const from = { y: 34, z: -120, rotationX: 9, opacity: 0, transformPerspective: 1400, transformOrigin: '50% 100%' };
+    const to = { y: 0, z: 0, rotationX: 0, opacity: 1, duration: 0.75, ease: 'power3.out', clearProps: 'transform,opacity' };
+    g.fromTo(first, from, { ...to, stagger: 0.055 });
     if (rest.length && window.ScrollTrigger) {
       g.set(rest, from);
-      window.ScrollTrigger.batch(rest, { start: 'top 94%', once: true, onEnter: (els) => g.to(els, { ...to, stagger: 0.035 }) });
+      window.ScrollTrigger.batch(rest, { start: 'top 94%', once: true, onEnter: (els) => g.to(els, { ...to, stagger: 0.055 }) });
     } else if (rest.length) g.fromTo(rest, from, { ...to, stagger: 0.05, delay: 0.2 });
   },
 

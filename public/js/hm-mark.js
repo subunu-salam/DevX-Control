@@ -11,7 +11,7 @@ export function hmMark(cls = '') {
   s.innerHTML = `
   <defs>
     <linearGradient id="${id}g" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#8b7dff"/><stop offset=".5" stop-color="#5a4bf5"/><stop offset="1" stop-color="#0b7fd1"/>
+      <stop offset="0" stop-color="#4ef0b4"/><stop offset=".5" stop-color="#10b981"/><stop offset="1" stop-color="#046c4e"/>
     </linearGradient>
     <radialGradient id="${id}s" cx="32" cy="8" r="34" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
@@ -39,11 +39,11 @@ export function hmMark(cls = '') {
     <path d="M8 57.6 q3 -2.1 6 0 t6 0 t6 0 t6 0 t6 0 t6 0 t6 0 t6 0" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="1.5" stroke-linecap="round"/>
   </g>
   <path d="M26.6 48 L28.7 26.6 H35.3 L37.4 48 Z" fill="#fff"/>
-  <path d="M32 26.6 H35.3 L37.4 48 H32 Z" fill="#1b1464" fill-opacity=".1"/>
-  <path d="M28.15 32 H35.85 L36.15 35 H27.85 Z M27.45 39.5 H36.55 L36.85 42.5 H27.15 Z" fill="#5a4bf5" fill-opacity=".9"/>
+  <path d="M32 26.6 H35.3 L37.4 48 H32 Z" fill="#022c22" fill-opacity=".12"/>
+  <path d="M28.15 32 H35.85 L36.15 35 H27.85 Z M27.45 39.5 H36.55 L36.85 42.5 H27.15 Z" fill="#047857" fill-opacity=".92"/>
   <rect x="26.2" y="24.8" width="11.6" height="2" rx="1" fill="#fff"/>
   <rect x="29.1" y="19.2" width="5.8" height="5.4" rx="1.1" fill="#fff6dc"/>
-  <path d="M30.9 19.2 V24.6 M33.1 19.2 V24.6" stroke="#5a4bf5" stroke-opacity=".35" stroke-width=".7"/>
+  <path d="M30.9 19.2 V24.6 M33.1 19.2 V24.6" stroke="#047857" stroke-opacity=".4" stroke-width=".7"/>
   <path d="M28.3 19.3 Q32 14 35.7 19.3 Z" fill="#fff"/>
   <circle cx="32" cy="13.9" r="1" fill="#fff"/>
   <rect x="23.4" y="48" width="17.2" height="2.4" rx="1.2" fill="#fff"/>

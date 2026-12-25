@@ -88,7 +88,7 @@ function theme(next) {
   const val = next || (cur === 'dark' ? 'light' : 'dark');
   document.documentElement.classList.add('theme-switching');
   document.documentElement.dataset.theme = val;
-  try { localStorage.setItem('hb-theme', val); } catch { /* ignore */ }
+  try { localStorage.setItem('hb-mode', val); } catch { /* ignore */ }
   void document.documentElement.offsetHeight;
   requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching')));
   return val;
@@ -171,7 +171,9 @@ function buildShell() {
   const bar = h('header', { class: 'hud-top' }, pill);
   const bell = h('a', { class: 'tb-bell', href: '#/incidents', title: 'Incidents', 'aria-label': 'Incidents' }, icon('bell', 18), h('span', { class: 'pip', dataset: { pip: 'incidents' }, hidden: true }));
   const watch = h('a', { class: 'tb-watch', href: '#/harbormaster', title: 'Harbormaster' }, h('i'), h('span', {}, 'Harbormaster'));
-  const topbar = h('header', { class: 'topbar' }, crumbs, h('div', { class: 'tb-right' }, watch, bell));
+  const tbSearch = h('button', { class: 'tb-search', type: 'button', onclick: () => palette() }, icon('search', 14), h('span', {}, 'Search'), h('kbd', {}, 'Ctrl K'));
+  const ask = h('button', { class: 'tb-ask', type: 'button', onclick: () => document.querySelector('.vx-fab')?.click() }, icon('sparkle', 14), h('span', {}, 'Ask Harbormaster'));
+  const topbar = h('header', { class: 'topbar' }, crumbs, h('div', { class: 'tb-right' }, tbSearch, watch, bell, ask));
   const el = h('div', { class: 'shell' }, spaceBg(), bar, side.el, h('div', { class: 'main-col' }, topbar, main), dock);
   const paintTheme = () => { const dark = document.documentElement.dataset.theme === 'dark'; clear(themeBtn).append(icon(dark ? 'sun' : 'moon', 18), h('span', {}, h('b', {}, dark ? 'Light theme' : 'Dark theme'))); };
   paintTheme();

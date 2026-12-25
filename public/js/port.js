@@ -5,8 +5,8 @@
 import * as T from '/vendor/three.module.min.js';
 
 const COAST = -24, REACH = 64; // the quay edge, and metres of water between the berth and the slowest project
-// dusk: violet sky, a low sodium-orange sun over the sea, harbour lights coming on
-const DUSK = { skyTop: '#191a35', skyLow: '#c9694c', cool: '#3b3158', haze: '#2b2542', sun: '#ff9b54', deep: '#080b17', shallow: '#121530', light: '#ffb98a', hemiTop: '#6f6aa3', hemiLow: '#241e2c', sunI: 1.5, hemiI: 1.15, lamps: 1, stars: 1 };
+// night in DevX colours: a black sky that turns emerald at the horizon, a pale moon low over the sea, harbour lights on
+const DUSK = { skyTop: '#030706', skyLow: '#127a58', cool: '#0d2a21', haze: '#0b221a', sun: '#d9fff0', deep: '#020504', shallow: '#06140f', light: '#c6f7e1', hemiTop: '#46866f', hemiLow: '#0a1410', sunI: 1.25, hemiI: 1.15, lamps: 1, stars: 1 };
 const DAY = { skyTop: '#4f86bd', skyLow: '#f2cf9f', cool: '#a9c3da', haze: '#cdbca6', sun: '#ffe0b0', deep: '#13506a', shallow: '#2b7882', light: '#fff0d8', hemiTop: '#b8cbe6', hemiLow: '#5a4a38', sunI: 3.0, hemiI: 1.05, lamps: 0, stars: 0 };
 // Real container paints, toned down: no brand colours.
 const BOX = ['#9c3b2a', '#1e3d63', '#2c6b6a', '#7c838b', '#c06a2b', '#cfcac0', '#3d6a3a', '#b8932f', '#6b2f2a', '#2f4f7a', '#8a8f94', '#a54d2c'];
@@ -77,7 +77,7 @@ void main(){ vec3 d=normalize(vD); float y=d.y;
   float side=pow(max(dot(normalize(d.xz),normalize(uSunDir.xz)),0.),2.2); vec3 hor=mix(uCool,uSkyLow,side);
   vec3 c=mix(uHaze,hor,smoothstep(-.02,.05,y)); c=mix(c,uSkyTop,smoothstep(.03,.5+side*.12,y));
   vec2 g=floor(d.xz/(y+.35)*260.); float st=step(.9965,hsh(g))*smoothstep(.12,.5,y)*uStars; c+=vec3(.85,.9,1.)*st*(.5+.5*hsh(g+3.));
-  float s=max(dot(d,uSunDir),0.); c+=uSun*(pow(s,18.)*.34+pow(s,90.)*.6); c=mix(c,mix(vec3(1.,.72,.48),vec3(1.,.9,.75),smoothstep(.9992,.9999,s)),smoothstep(.9975,.9985,s)); // a large low sun disc
+  float s=max(dot(d,uSunDir),0.); c+=uSun*(pow(s,18.)*.34+pow(s,90.)*.6); c=mix(c,mix(uSun*.88,mix(uSun,vec3(1.),.5),smoothstep(.9992,.9999,s)),smoothstep(.9975,.9985,s)); // a large low disc in the sky's own light: the sun by day, a pale moon at night
   float cl=vnoise(d.xz/(y+.12)*3.)*vnoise(d.xz/(y+.12)*7.+3.); c=mix(c,mix(uSkyLow,vec3(1.,.9,.8),.5),smoothstep(.35,.7,cl)*smoothstep(.02,.2,y)*.35);
   c+=(hsh(gl_FragCoord.xy)-.5)*(3./255.);
   gl_FragColor=vec4(c,1.);
