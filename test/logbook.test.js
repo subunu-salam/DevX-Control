@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { makeLogbook, parseWhen, spoken } from '../lib/logbook.js';
+import { makeLogbook, parseWhen, parseTime, spokenTime, spoken } from '../lib/logbook.js';
 
 const DAY = 86400e3;
 function rig({ ai = null } = {}) {
@@ -40,7 +40,7 @@ test('dates are read the way people say them, in India time', () => {
 test('Subunu is greeted by name with what Priyanshi changed and how the projects are', async () => {
   const { book } = rig();
   const h = await book.hello('subunu');
-  assert.match(h.say, /^Good afternoon, Subunu\./);
+  assert.match(h.say, /^Hi Subunu, how are you doing\?/);
   assert.match(h.say, /Priyanshi made 2 changes to Elister Med/);
   assert.doesNotMatch(h.say, /subunu-salam made/i); // his own change is not news to him
   assert.match(h.say, /Local Link is down/);
@@ -50,7 +50,7 @@ test('Subunu is greeted by name with what Priyanshi changed and how the projects
 test('Priyanshi hears the team, not her own changes', async () => {
   const { book } = rig();
   const h = await book.hello('priyanshi');
-  assert.match(h.say, /Good afternoon, Priyanshi/);
+  assert.match(h.say, /^Hi Priyanshi, how are you doing\?/);
   assert.match(h.say, /Subunu made 1 change to Elister Med/);
   assert.doesNotMatch(h.say, /Priyanshi made/);
 });
@@ -77,7 +77,7 @@ test('people are remembered and greeted by name in meeting mode', async () => {
   const p = await book.talk('subunu', 'Remember that Salim is the co-founder of Elister');
   assert.match(p.say, /Salim is the co-founder of Elister Med/);
   const m = await book.talk('subunu', "I'm with the Elister founders, Salim is here");
-  assert.match(m.say, /Hello Salim, welcome\. It's good to have the co-founder of Elister Med with us\./);
+  assert.match(m.say, /Hi Salim, how are you\? It's good to have the co-founder of Elister Med with us\./);
   assert.equal(m.meeting.project, 'Elister Med');
   const o = await book.talk('subunu', 'Give them an overview');
   assert.match(o.say, /Elister Med, Clinic management, is live/);
@@ -116,4 +116,51 @@ test('if the AI fails, Harbormaster still answers from its own rules', async () 
   const { book } = rig({ ai });
   const r = await book.talk('subunu', "What's the update on Local Link?");
   assert.match(r.say, /Local Link is currently down/); assert.equal(r.ai, false);
+});
+
+test('times are read the way people say them', () => {
+  assert.equal(parseTime('meeting at 12 PM'), '12:00'); assert.equal(parseTime('call at 3:30pm'), '15:30');
+  assert.equal(parseTime('demo at 3'), '15:00'); assert.equal(parseTime('at noon'), '12:00'); assert.equal(parseTime('tomorrow'), null);
+  assert.equal(spokenTime('12:00'), '12 PM'); assert.equal(spokenTime('15:30'), '3:30 PM');
+});
+
+test("the meeting Subunu mentioned is raised at its hour, and 'they are with me' greets the guests", async () => {
+  const { book, advance } = rig(); // 12:30 in India on the 23rd
+  await book.talk('subunu', 'Remember that Salim is the founder of Elister');
+  const r = await book.talk('subunu', 'Tomorrow we have the Elister meeting at 12 PM');
+  assert.match(r.say, /tomorrow at 12 PM/);
+  advance(DAY - 3 * 3600e3); // 09:30 next day: too early to ask, only a reminder
+  const early = await book.hello('subunu');
+  assert.match(early.say, /Just a reminder: you have .*Elister meeting at 12 PM today/);
+  assert.doesNotMatch(early.say, /Are you in the meeting/);
+  advance(150 * 60000); // 12:00
+  const h = await book.hello('subunu');
+  assert.match(h.say, /^Hi Subunu, how are you doing\?/);
+  assert.match(h.say, /You told me you have .*Elister meeting at 12 PM\. Are you in the meeting now, or how is it going\?/);
+  const a = await book.talk('subunu', "Yeah, I'm in the meeting, they are with me");
+  assert.match(a.say, /Hi Salim, how are you\? It's good to have the founder of Elister Med with us\./);
+  assert.equal(a.meeting.project, 'Elister Med');
+  assert.equal(book.view('subunu').followups[0].state, 'done');
+});
+
+test('anyone named as being here is greeted, known or not', async () => {
+  const { book } = rig();
+  const a = await book.talk('subunu', 'Suhail is with me');
+  assert.match(a.say, /^Hi Suhail, how are you\?/);
+});
+
+test('tasks given to the team are tracked, explained, and greeted back to the person', async () => {
+  const { book } = rig();
+  const a = await book.talk('subunu', 'Assign the Local Link database fix to Suhail by Friday');
+  assert.match(a.say, /Suhail is on the Local Link database fix, due Friday/);
+  const w = await book.talk('subunu', 'What is Suhail working on?');
+  assert.match(w.say, /Suhail is on the Local Link database fix/);
+  const i = await book.talk('subunu', 'Any issues on Local Link?');
+  assert.match(i.say, /Local Link is down/);
+  const s = await book.talk('subunu', 'How is Local Link going?');
+  assert.match(s.say, /In progress: Suhail on the Local Link database fix/);
+  const h = await book.hello('suhail');
+  assert.match(h.say, /^Hi Suhail, how are you doing\?.*You have 1 task from the team: the Local Link database fix/);
+  const d = await book.talk('subunu', 'Suhail finished the Local Link database fix');
+  assert.match(d.say, /Marked done/);
 });

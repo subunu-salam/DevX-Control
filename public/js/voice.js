@@ -71,6 +71,11 @@ export function mountVoice({ greet = false } = {}) {
   const voiceBtn = h('button', { class: 'vx-tool', type: 'button', 'aria-pressed': String(voiceOn), onclick: () => { voiceOn = !voiceOn; setPref('voice', voiceOn); voiceBtn.setAttribute('aria-pressed', String(voiceOn)); voiceBtn.textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn) stopSpeaking(); } }, voiceOn ? 'Voice on' : 'Voice off');
   const logBtn = h('button', { class: 'vx-tool', type: 'button', 'aria-pressed': 'false', onclick: () => setLog(!logOpen) }, 'Log');
   const closeBtn = h('button', { class: 'vx-tool', type: 'button', onclick: () => toggle(false) }, 'Close');
+  // the greeting when you open Harbor can be skipped once, or switched off for good
+  let greetOn = pref('greet', true);
+  const greetBtn = h('button', { class: 'vx-tool', type: 'button', 'aria-pressed': String(greetOn), title: 'Greet me when I open Harbor', onclick: () => { greetOn = !greetOn; setPref('greet', greetOn); greetBtn.setAttribute('aria-pressed', String(greetOn)); greetBtn.textContent = greetOn ? 'Greeting on' : 'Greeting off'; } }, greetOn ? 'Greeting on' : 'Greeting off');
+  const skipBtn = h('button', { class: 'vx-skip', type: 'button', hidden: '', onclick: () => { skipBtn.hidden = true; toggle(false); } }, 'Skip', h('kbd', {}, 'Esc'));
+  const tapHint = h('button', { class: 'vx-tap', type: 'button', hidden: '' }, 'Tap to hear Harbormaster');
   const canvas = h('canvas', { class: 'vx-wave', 'aria-hidden': 'true' }); const wave = makeWave(canvas);
   const heard = h('p', { class: 'vx-heard' });
   const speaker = h('p', { class: 'vx-speaker' }, 'Harbormaster');
@@ -87,9 +92,9 @@ export function mountVoice({ greet = false } = {}) {
   const layer = h('section', { class: 'vx-layer', role: 'dialog', 'aria-label': 'Harbormaster', hidden: '' },
     h('div', { class: 'vx-shade', 'aria-hidden': 'true' }),
     // the lighthouse: its beam sweeps the room, faster while Harbormaster speaks
-    h('header', { class: 'vx-top' }, h('div', { class: 'vx-id' }, h('span', { class: 'vx-mark' }, hmMark()), h('div', {}, h('strong', {}, 'Harbormaster'), status)), meeting, h('div', { class: 'vx-tools' }, voiceBtn, logBtn, closeBtn)),
+    h('header', { class: 'vx-top' }, h('div', { class: 'vx-id' }, h('span', { class: 'vx-mark' }, hmMark()), h('div', {}, h('strong', {}, 'Harbormaster'), status)), meeting, h('div', { class: 'vx-tools' }, skipBtn, greetBtn, voiceBtn, logBtn, closeBtn)),
     plates, drawer,
-    h('div', { class: 'vx-bottom' }, h('div', { class: 'vx-light', 'aria-hidden': 'true' }, h('i', { class: 'vx-cone' }), h('span', { class: 'vx-tower' }, hmMark())), heard, speaker, caption, saved, canvas, aiNote, form, hint));
+    h('div', { class: 'vx-bottom' }, h('div', { class: 'vx-light', 'aria-hidden': 'true' }, h('i', { class: 'vx-cone' }), h('span', { class: 'vx-tower' }, hmMark())), heard, speaker, tapHint, caption, saved, canvas, aiNote, form, hint));
   document.body.append(fab, layer);
 
   const setStatus = (t, s) => { status.textContent = t; layer.dataset.s = s || ''; fab.dataset.s = s || ''; wave.mode(s === 'listen' ? 'listen' : s === 'speak' ? 'speak' : s === 'think' ? 'think' : 'idle'); };
@@ -116,6 +121,13 @@ export function mountVoice({ greet = false } = {}) {
   function show(text, { speak = false } = {}) {
     clearTimeout(cycle); clearInterval(reveal); stopSpeaking();
     const parts = sentences(text);
+    if (speak && voiceOn && canSpeak && navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+      // browsers only let a page speak after you have touched it, so the words show now and the voice waits for a tap
+      tapHint.hidden = false;
+      const go = () => { tapHint.hidden = true; removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); if (open) show(text, { speak: true }); };
+      addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
+      speak = false;
+    }
     if (speak && voiceOn && canSpeak) { queue.push(...parts); speakNext(); return; }
     setStatus('Ready');
     // not spoken aloud: each sentence arrives at reading pace, and the last one stays
@@ -132,7 +144,7 @@ export function mountVoice({ greet = false } = {}) {
   function stopSpeaking() { queue.length = 0; if (canSpeak) speechSynthesis.cancel(); }
   function speakNext() {
     const part = queue.shift();
-    if (!part) { if (talkMode && open) setTimeout(() => listen(), 300); else setStatus('Ready'); return; }
+    if (!part) { skipBtn.hidden = true; if (talkMode && open) setTimeout(() => listen(), 300); else setStatus('Ready'); return; }
     setStatus('Speaking', 'speak');
     const cap = setCaption(part); const n = cap.ws.length;
     const u = new SpeechSynthesisUtterance(part.replace(/\bms\b/g, 'milliseconds')); const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-IN';
@@ -164,6 +176,7 @@ export function mountVoice({ greet = false } = {}) {
     saved.append(...list.map((s, i) => h('span', { class: 'vx-saved', style: { animationDelay: `${0.15 + i * 0.12}s` } }, h('b', {}, LABEL[s.type] || 'Saved'), ' ', s.text)));
   }
   async function send(text) {
+    skipBtn.hidden = true; tapHint.hidden = true;
     heard.textContent = text; logLine('me', text); clear(saved); clear(plates);
     if (/^(stop|stop listening|that'?s all|thank you,? that'?s all|bye|goodbye)[.!]?$/i.test(text.trim())) { talkMode = false; const bye = 'Alright. I am here when you need me.'; logLine('hm', bye); show(bye, { speak: true }); return; }
     busy = true; setStatus('Thinking', 'think'); setCaption('');
@@ -194,7 +207,7 @@ export function mountVoice({ greet = false } = {}) {
       hello = await api('/voice/hello');
       clear(log); logLine('hm', hello.say); paintMeeting(hello.meeting); aiNote.hidden = !!hello.ai;
       fab.dataset.news = hello.changes?.length || hello.ask ? '1' : '';
-      if (open) { paintPlates(hello); spoke = !!speak; show(hello.say, { speak }); }
+      if (open) { paintPlates(hello); spoke = !!speak; skipBtn.hidden = false; show(hello.say, { speak }); }
     } catch { /* signed out or offline: the button still opens the layer */ }
   }
 
@@ -211,7 +224,9 @@ export function mountVoice({ greet = false } = {}) {
   document.addEventListener('keydown', keys);
 
   // Right after signing in the browser lets us speak, so Harbormaster greets you out loud.
-  if (greet) toggle(true); else loadHello({ speak: false });
+  const KEY = 'hb-greeted-at'; let last = 0; try { last = +localStorage.getItem(KEY) || 0; } catch { /* private mode */ }
+  const fresh = Date.now() - last > 30 * 60000;
+  if (greet || (greetOn && fresh)) { try { localStorage.setItem(KEY, String(Date.now())); } catch { /* ignore */ } toggle(true); } else loadHello({ speak: false });
 
   return { open: () => toggle(true), destroy() { stopSpeaking(); wave.stop(); try { rec?.abort(); } catch { /* idle */ } document.removeEventListener('keydown', keys); document.documentElement.classList.remove('vx-on'); fab.remove(); layer.remove(); } };
 }
