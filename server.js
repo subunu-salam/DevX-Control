@@ -25,6 +25,7 @@ import { makeVault } from './lib/vault.js';
 import { makeSettings } from './lib/settings.js';
 import { makeGit, worktreeChanges } from './lib/gitx.js';
 import { makeIntegrations } from './lib/integrations.js';
+import { transcribe, canHear } from './lib/hear.js';
 import { makeGithub } from './lib/github.js';
 import { makePublicGit } from './lib/gitpublic.js';
 import { cleanHosted, hostedAllows, hostedReason } from './lib/hosted.js';
@@ -211,7 +212,9 @@ const previewHandler = async (req, res, next) => {
 };
 app.use(previewHandler);
 
-app.use(express.json({ limit: '256kb' }));
+// recorded voice messages are larger than ordinary requests
+const jsonSmall = express.json({ limit: '256kb' }), jsonVoice = express.json({ limit: '3500kb' });
+app.use((req, res, next) => (req.path === '/api/voice/hear' ? jsonVoice : jsonSmall)(req, res, next));
 app.use((req, res, next) => { if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store'); next(); });
 
 app.get('/healthz', (req, res) => res.json({ ok: true, lastTick: monitor.lastTick }));
@@ -342,6 +345,13 @@ api.use((req, res, next) => {
 /* ---- Harbormaster voice assistant and the team's memory ---- */
 api.get('/voice/hello', wrap(async (req, res) => res.json(await logbook.hello(me(req), { mark: req.query.mark !== '0' }))));
 api.post('/voice/talk', wrap(async (req, res) => { const text = String(req.body?.text || '').slice(0, 1000); if (!text.trim()) return badRequest(res, 'Say something to Harbormaster.'); res.json(await logbook.talk(me(req), text)); }));
+api.get('/voice/ears', (req, res) => res.json({ server: canHear([integrations.llm(), integrations.llmFallback?.()]) }));
+api.post('/voice/hear', wrap(async (req, res) => {
+  const audio = String(req.body?.audio || ''); const mime = /^audio\/[a-z0-9.+-]+$/i.test(req.body?.mime || '') ? req.body.mime : 'audio/wav';
+  if (audio.length < 200) return badRequest(res, 'The recording was empty.');
+  try { res.json({ text: await transcribe([integrations.llm(), integrations.llmFallback?.()], { audio, mime }) }); }
+  catch (e) { problem(res, e.status || 502, e.code || 'hearing-failed', 'Could not hear that', e.message); }
+}));
 api.get('/memory', (req, res) => res.json(logbook.view(me(req))));
 api.put('/memory/profile', (req, res) => { const who = req.user.role === 'admin' && req.body?.user ? String(req.body.user) : me(req); if (!users.get(who)) return notFound(res, 'Person'); res.json(logbook.setProfile(who, { display: req.body?.display, git: req.body?.git })); });
 api.post('/memory/meeting/end', (req, res) => { logbook.endMeeting(); res.status(204).end(); });

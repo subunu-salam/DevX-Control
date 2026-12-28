@@ -164,3 +164,21 @@ test('tasks given to the team are tracked, explained, and greeted back to the pe
   const d = await book.talk('subunu', 'Suhail finished the Local Link database fix');
   assert.match(d.say, /Marked done/);
 });
+
+test('issues are explained with who is on them, and kept discreet while a guest is in the meeting', async () => {
+  const { book } = rig();
+  await book.talk('subunu', 'Assign the Local Link database fix to Suhail by Friday');
+  const r = await book.talk('subunu', 'What are the issues in Local Link?');
+  assert.match(r.say, /Local Link is down: the database refused requests \(plan limit\)\. Being handled: Suhail is on the Local Link database fix, due/);
+  await book.talk('subunu', 'Remember that Salim is the founder of Elister');
+  await book.talk('subunu', "I'm in a meeting with the Elister team, Salim is with me");
+  const m = await book.talk('subunu', 'What are the issues in Local Link?');
+  assert.doesNotMatch(m.say, /plan limit|Suhail/);
+  assert.match(m.say, /after the meeting/);
+});
+
+test('"Tomorrow we have the Elister meeting at 12 PM" is kept as "the Elister meeting"', async () => {
+  const { book } = rig();
+  const r = await book.talk('subunu', 'Tomorrow we have the Elister meeting at 12 PM');
+  assert.match(r.say, /^Noted: the Elister meeting, tomorrow at 12 PM\./);
+});
