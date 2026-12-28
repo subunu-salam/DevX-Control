@@ -345,6 +345,8 @@ api.use((req, res, next) => {
 /* ---- Harbormaster voice assistant and the team's memory ---- */
 api.get('/voice/hello', wrap(async (req, res) => res.json(await logbook.hello(me(req), { mark: req.query.mark !== '0' }))));
 api.post('/voice/talk', wrap(async (req, res) => { const text = String(req.body?.text || '').slice(0, 1000); if (!text.trim()) return badRequest(res, 'Say something to Harbormaster.'); res.json(await logbook.talk(me(req), text)); }));
+api.get('/voice/upcoming', (req, res) => res.json({ now: Date.now(), items: logbook.upcoming(me(req)) }));
+api.post('/voice/ring', (req, res) => { const r = logbook.ring(me(req), String(req.body?.id || '')); if (!r) return notFound(res, 'Reminder'); res.json(r); });
 api.get('/voice/ears', (req, res) => res.json({ server: canHear([integrations.llm(), integrations.llmFallback?.()]) }));
 api.post('/voice/hear', wrap(async (req, res) => {
   const audio = String(req.body?.audio || ''); const mime = /^audio\/[a-z0-9.+-]+$/i.test(req.body?.mime || '') ? req.body.mime : 'audio/wav';

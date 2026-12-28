@@ -180,5 +180,37 @@ test('issues are explained with who is on them, and kept discreet while a guest 
 test('"Tomorrow we have the Elister meeting at 12 PM" is kept as "the Elister meeting"', async () => {
   const { book } = rig();
   const r = await book.talk('subunu', 'Tomorrow we have the Elister meeting at 12 PM');
-  assert.match(r.say, /^Noted: the Elister meeting, tomorrow at 12 PM\./);
+  assert.match(r.say, /^Done\. I'll remind you tomorrow at 12 PM: the Elister meeting\./);
+});
+
+test('"meeting at 7:40, set a reminder and update me when it starts" said at 7:38 PM rings at 7:40 PM and waits for the answer', async () => {
+  const { book, advance } = rig(); advance(7 * 3600e3 + 8 * 60e3); // 19:38 in India
+  const r = await book.talk('subunu', 'okay so that thing is I have a meeting schedule at 7:40 can you just set a reminder and update me when it starts');
+  assert.match(r.say, /remind you today at 7:40 PM: a meeting/);
+  const [u] = book.upcoming('subunu'); assert.equal(u.time, '19:40'); assert.equal(u.at, Date.parse('2026-12-23T14:10:00Z'));
+  advance(2 * 60e3);
+  const ring = book.ring('subunu', u.id);
+  assert.match(ring.say, /^Subunu, it's 7:40 PM\. A meeting is starting now\. Are you in it\?/);
+  assert.equal(book.upcoming('subunu').length, 0);
+  const snooze = await book.talk('subunu', 'remind me again in 10 minutes');
+  assert.match(snooze.say, /remind you again at 7:50 PM/);
+  assert.equal(book.upcoming('subunu')[0].time, '19:50');
+});
+
+test('reminders said in other ways', async () => {
+  const { book, advance } = rig(); advance(7 * 3600e3 + 8 * 60e3); // 19:38
+  assert.match((await book.talk('subunu', 'remind me to call Salim in 10 minutes')).say, /today at 7:48 PM: a call with Salim/);
+  assert.match((await book.talk('subunu', 'I have a call with the Jumbo team at 9')).say, /today at 9 PM: a call with the Jumbo team/);
+  assert.match((await book.talk('subunu', 'set a reminder for the standup at 10 am')).say, /tomorrow at 10 AM: the standup/);
+});
+
+test('a new reminder said while another waits for an answer stays a new reminder', async () => {
+  const { book, advance } = rig(); advance(7 * 3600e3 + 8 * 60e3); // 19:38
+  await book.talk('subunu', 'I have a meeting at 7:40');
+  advance(2 * 60e3); book.ring('subunu', book.upcoming('subunu')[0].id);
+  const r = await book.talk('subunu', 'remind me to call Salim in 10 minutes');
+  assert.match(r.say, /today at 7:50 PM: a call with Salim/);
+  const again = await book.talk('subunu', 'remind me again in 20 minutes');
+  assert.match(again.say, /^Okay, I'll remind you again at 8 PM\./); // the 7:40 meeting was still waiting for an answer
+  assert.match((await book.talk('subunu', 'remind me again in 5 minutes')).say, /remind you today at 7:45 PM: your reminder/);
 });

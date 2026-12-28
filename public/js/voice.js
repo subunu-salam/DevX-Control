@@ -33,6 +33,7 @@ const PLAY = () => svg('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>');
 const STOP = () => svg('<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/>');
 const SKIP = () => svg('<path d="M6 5.5v13l9-6.5zM18 5v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>');
 const BIN = () => svg('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>');
+const WAVES = () => svg('<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>');
 const MIC = () => svg('<rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>');
 /** The mark: a lighthouse lamp with its beam, which sweeps while Harbormaster speaks. */
 
@@ -65,7 +66,7 @@ function makeWave(canvas) {
 }
 
 export function mountVoice({ greet = false } = {}) {
-  let spoke = false, open = false, busy = false, talkMode = false, voiceOn = pref('voice', true), hello = null, logOpen = false;
+  let spoke = false, open = false, busy = false, talkMode = false, turnsLeft = Infinity, voiceOn = pref('voice', true), hello = null, logOpen = false;
 
   /* ---- launcher ---- */
   const fab = h('button', { class: 'vx-fab', type: 'button', 'aria-label': 'Open Harbormaster', 'aria-expanded': 'false' }, h('span', { class: 'vx-fab-ring' }, hmMark()), h('span', { class: 'vx-fab-tag' }, 'Harbormaster'));
@@ -104,8 +105,10 @@ export function mountVoice({ greet = false } = {}) {
   const recPause = h('button', { class: 'vx-ctl', type: 'button', onclick: () => (recorder.state === 'paused' ? recorder.resume() : recorder.pause()) }, PAUSE(), recPauseLabel);
   const recBin = h('button', { class: 'vx-ctl', type: 'button', onclick: () => { recorder.cancel(); input.value = ''; heard.textContent = ''; } }, BIN(), h('span', {}, 'Discard'));
   const recBar = h('div', { class: 'vx-recbar', role: 'group', 'aria-label': 'Recording', hidden: '' }, h('i', { class: 'vx-rec-dot' }), recWord, recClock, recPause, recBin);
-  const form = h('form', { class: 'vx-compose' }, mic, input, sendBtn);
-  const hint = h('p', { class: 'vx-hint' }, canRec ? 'Record, check the words, then Send. For a hands-free conversation press Ctrl+J.' : 'This browser cannot record. Typing works everywhere.');
+  const talkLabel = h('span', {}, 'Talk');
+  const talkBtn = h('button', { class: 'vx-talk', type: 'button', 'aria-pressed': 'false', title: 'Talk back and forth, hands-free (Ctrl+J)', hidden: canRec ? null : '' }, WAVES(), talkLabel);
+  const form = h('form', { class: 'vx-compose' }, talkBtn, mic, input, sendBtn);
+  const hint = h('p', { class: 'vx-hint' }, canRec ? 'Talk: a hands-free conversation. Record: speak, check the words, then Send.' : 'This browser cannot record. Typing works everywhere.');
   const aiNote = h('p', { class: 'vx-note', hidden: '' }, 'Basic mode: Harbormaster understands set phrases. Add a free Gemini key in Connections for open conversation.');
   const log = h('ol', { class: 'vx-log' });
   const drawer = h('aside', { class: 'vx-drawer', 'aria-label': 'Conversation log', hidden: '' }, h('div', { class: 'vx-drawer-h' }, h('b', {}, 'Log'), h('a', { href: '#/memory', onclick: () => toggle(false) }, 'Open memory')), log);
@@ -186,7 +189,7 @@ export function mountVoice({ greet = false } = {}) {
   }
   function done() {
     setTalking(false); greeting = false; tapHint.hidden = true;
-    if (talkMode && open) setTimeout(() => handsFree(), 350); else setStatus('Ready');
+    if (talkMode && open && turnsLeft-- > 0) setTimeout(() => handsFree(), 350); else { if (talkMode) endTalk(); setStatus('Ready'); }
   }
   function pauseTalk() {
     if (!talking || paused) return;
@@ -197,7 +200,7 @@ export function mountVoice({ greet = false } = {}) {
   function resumeTalk() { if (!talking || !paused) return; paused = false; setTalking(true); step(); }
   function skip() {
     if (!talking) return;
-    const wasIntro = greeting; halt(); talkMode = false;
+    const wasIntro = greeting; halt();
     if (wasIntro) { setTalking(false); toggle(false); return; }
     // the whole reply at once, so nothing is lost by skipping
     const cap = setCaption(fullText); cap.ws.forEach((w) => w.classList.add('on'));
@@ -221,27 +224,31 @@ export function mountVoice({ greet = false } = {}) {
       if (st === 'recording') setStatus('Listening', 'listen'); else if (st === 'paused') setStatus('Recording paused', 'pause'); else if (st === 'hearing') setStatus('Hearing', 'think'); else if (!busy && !talking) setStatus('Ready');
     },
     onLevel: (v) => wave.kick(v),
-    onError: (m) => { talkMode = false; toast(m, 'bad'); },
+    onError: (m) => { endTalk(); toast(m, 'bad'); },
   });
   // Record: speak, pause if you need to, press Stop, check the words, then Send.
   mic.addEventListener('click', async () => {
     if (recorder.state === 'recording' || recorder.state === 'paused') { recorder.stop(); return; }
     if (recorder.state !== 'idle') return;
     if (talking) { halt(); setTalking(false); }
-    talkMode = false; heard.textContent = 'Listening';
+    endTalk(); heard.textContent = 'Listening';
     const t = await recorder.start();
     if (!open) return;
     input.value = t; fit(); heard.textContent = t ? '' : '';
     if (t) { input.focus(); hint.textContent = 'Check the words, change anything, then press Send.'; sendBtn.classList.add('ready'); }
   });
   // Hands-free (Ctrl+J): listens, sends when you stop talking, speaks the reply, and listens again.
+  function paintTalk() { talkBtn.setAttribute('aria-pressed', String(talkMode)); talkLabel.textContent = talkMode ? 'End talk' : 'Talk'; talkBtn.classList.toggle('on', talkMode); }
+  function endTalk() { talkMode = false; paintTalk(); if (recorder.state !== 'idle') recorder.cancel(); if (heard.textContent === 'Listening') heard.textContent = ''; }
+  talkBtn.addEventListener('click', () => { if (talkMode) { endTalk(); return; } turnsLeft = Infinity; handsFree(); });
   async function handsFree() {
     if (!canRec || busy || recorder.state !== 'idle' || !open) return;
     if (talking) { halt(); setTalking(false); }
-    talkMode = true; heard.textContent = 'Listening';
+    talkMode = true; paintTalk(); heard.textContent = 'Listening';
     const t = await recorder.start({ hands: true });
     if (!open) return;
-    if (t) { input.value = ''; send(t); } else { talkMode = false; if (heard.textContent === 'Listening') heard.textContent = ''; setStatus('Ready'); }
+    if (!talkMode) return;
+    if (t) { input.value = ''; send(t, { keepTalking: true }); } else { endTalk(); setStatus('Ready'); }
   }
   // the box grows with what you dictate, up to four lines; Enter sends, Shift+Enter starts a new line
   const fit = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 112)}px`; };
@@ -254,23 +261,30 @@ export function mountVoice({ greet = false } = {}) {
     clear(saved); if (!list?.length) return;
     saved.append(...list.map((s, i) => h('span', { class: 'vx-saved', style: { animationDelay: `${0.15 + i * 0.12}s` } }, h('b', {}, LABEL[s.type] || 'Saved'), ' ', s.text)));
   }
-  async function send(text) {
-    tapHint.hidden = true; sendBtn.classList.remove('ready'); hint.textContent = canRec ? 'Record, check the words, then Send. For a hands-free conversation press Ctrl+J.' : 'This browser cannot record. Typing works everywhere.';
+  async function send(text, { keepTalking = false } = {}) {
+    if (!keepTalking && talkMode) endTalk();
+    tapHint.hidden = true; sendBtn.classList.remove('ready'); hint.textContent = canRec ? 'Talk: a hands-free conversation. Record: speak, check the words, then Send.' : 'This browser cannot record. Typing works everywhere.';
     if (talking) { halt(); setTalking(false); }
     heard.textContent = text; logLine('me', text); clear(saved); clear(plates);
-    if (/^(stop|stop listening|that'?s all|thank you,? that'?s all|bye|goodbye)[.!]?$/i.test(text.trim())) { talkMode = false; const bye = 'Alright. I am here when you need me.'; logLine('hm', bye); show(bye, { speak: true }); return; }
+    if (/^(stop|stop listening|that'?s all|thank you,? that'?s all|bye|goodbye|ok(?:ay)? bye)[.!]?$/i.test(text.trim())) { endTalk(); const bye = 'Alright. I am here when you need me.'; logLine('hm', bye); show(bye, { speak: true }); return; }
     busy = true; setStatus('Thinking', 'think'); setCaption('');
     caption.append(h('span', { class: 'vx-dots', role: 'img', 'aria-label': 'Thinking' }, h('i'), h('i'), h('i')));
     try {
-      const r = await api('/voice/talk', { method: 'POST', body: { text } });
+      const r = await api('/voice/talk', { method: 'POST', body: { text }, signal: AbortSignal.timeout(25000) });
       busy = false; logLine('hm', r.say); paintMeeting(r.meeting); aiNote.hidden = r.ai !== false || !!hello?.ai;
       show(r.say, { speak: true }); savedPlates(r.saved);
-    } catch (e) { busy = false; talkMode = false; show(e.message || 'Something went wrong.'); }
+      window.dispatchEvent(new CustomEvent('hm:changed'));
+      if (r.saved?.some((x) => x.type === 'followup')) askToNotify();
+    } catch (e) {
+      busy = false; endTalk();
+      const msg = e.name === 'TimeoutError' || e.name === 'AbortError' ? 'That took too long, so I stopped waiting. Please say it again.' : (e.message || 'Something went wrong.');
+      logLine('hm', msg); show(msg);
+    }
   }
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (recorder.state === 'recording' || recorder.state === 'paused') { recorder.stop(); return; }
-    const t = input.value.trim(); if (!t || busy) return; input.value = ''; fit(); talkMode = false; send(t);
+    const t = input.value.trim(); if (!t || busy) return; input.value = ''; fit(); send(t);
   });
 
   /* ---- the greeting and its plates ---- */
@@ -302,19 +316,60 @@ export function mountVoice({ greet = false } = {}) {
       fab.dataset.news = ''; wave.start();
       if (!hello) loadHello({ speak: true }); else { paintPlates(hello); if (!spoke) { spoke = true; show(hello.say, { speak: true, intro: true }); } else if (!caption.textContent.trim()) show(hello.say); }
       setTimeout(() => input.focus({ preventScroll: true }), 80);
-    } else { talkMode = false; halt(); setTalking(false); recorder.cancel(); wave.stop(); setStatus('Ready'); setLog(false); fab.focus({ preventScroll: true }); }
+    } else { endTalk(); halt(); setTalking(false); recorder.cancel(); wave.stop(); setStatus('Ready'); setLog(false); fab.focus({ preventScroll: true }); }
   }
   fab.addEventListener('click', () => toggle());
+
+  /* ---- reminders: at the time, a chime, the spoken line, a desktop notice, then it listens for the answer ---- */
+  const timers = [];
+  const notifyOk = () => 'Notification' in window && Notification.permission === 'granted';
+  function askToNotify() { try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch { /* not offered */ } }
+  function notify(title, body) { try { if (notifyOk() && (document.hidden || !document.hasFocus())) { const n = new Notification(title, { body, icon: '/harbormaster.svg', tag: 'harbormaster' }); n.onclick = () => { window.focus(); n.close(); }; } } catch { /* blocked */ } }
+  function chime() {
+    try {
+      const C = window.AudioContext || window.webkitAudioContext; const ac = new C(); const t0 = ac.currentTime;
+      [[880, 0], [1320, 0.16]].forEach(([f, d]) => { const o = ac.createOscillator(); const g = ac.createGain(); o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.18, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.45); o.connect(g).connect(ac.destination); o.start(t0 + d); o.stop(t0 + d + 0.5); });
+      setTimeout(() => ac.close(), 900);
+    } catch { /* no sound */ }
+  }
+  const rung = new Set();
+  async function ring(item) {
+    if (rung.has(item.id)) return; rung.add(item.id);
+    let r; try { r = await api('/voice/ring', { method: 'POST', body: { id: item.id } }); } catch { return; } // already handled in another tab
+    if (!hello) await loadHello({ speak: false });
+    spoke = true; if (!open) toggle(true);
+    if (recorder.state !== 'idle') recorder.cancel();
+    chime(); notify('Harbormaster', r.say);
+    logLine('hm', r.say); window.dispatchEvent(new CustomEvent('hm:said', { detail: r.say }));
+    // after asking, it listens for the answer (when this browser can listen)
+    if (canRec) { talkMode = true; turnsLeft = 3; paintTalk(); } // a short exchange, so it never keeps listening to a meeting
+    setTimeout(() => show(r.say, { speak: true }), 650);
+  }
+  function headsUp(item) { const line = `In 5 minutes: ${item.text}.`; toast(line); notify('Harbormaster', line); }
+  async function syncAlarms() {
+    let d; try { d = await api('/voice/upcoming'); } catch { return; }
+    timers.splice(0).forEach(clearTimeout);
+    const skew = (d.now || Date.now()) - Date.now();
+    for (const it of d.items || []) {
+      const wait = it.at - skew - Date.now();
+      timers.push(setTimeout(() => ring(it), Math.max(0, wait)));
+      if (wait > 5.5 * 60e3) timers.push(setTimeout(() => headsUp(it), wait - 5 * 60e3));
+    }
+  }
+  syncAlarms();
+  const resync = setInterval(syncAlarms, 60e3); // background tabs run timers late; this keeps them close to the minute
+  window.addEventListener('hm:changed', syncAlarms);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncAlarms(); });
   const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
   const keys = (e) => {
     if (e.key === 'Escape' && open) {
       e.preventDefault();
-      if (recorder.state !== 'idle') { recorder.cancel(); input.value = ''; fit(); talkMode = false; return; }
+      if (recorder.state !== 'idle') { recorder.cancel(); input.value = ''; fit(); endTalk(); return; }
       if (talking) { skip(); return; }
       toggle(false); return;
     }
     if (open && e.key === ' ' && talking && (!typing(e) || !e.target.value)) { e.preventDefault(); if (paused) resumeTalk(); else pauseTalk(); return; }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); if (!open) toggle(true); handsFree(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); if (!open) toggle(true); if (talkMode) endTalk(); else { turnsLeft = Infinity; handsFree(); } }
   };
   document.addEventListener('keydown', keys);
 
@@ -323,5 +378,5 @@ export function mountVoice({ greet = false } = {}) {
   const fresh = Date.now() - last > 30 * 60000;
   if (greet || (greetOn && fresh)) { try { localStorage.setItem(KEY, String(Date.now())); } catch { /* ignore */ } toggle(true); } else loadHello({ speak: false });
 
-  return { open: () => toggle(true), destroy() { halt(); recorder.cancel(); wave.stop(); document.removeEventListener('keydown', keys); document.documentElement.classList.remove('vx-on'); fab.remove(); layer.remove(); } };
+  return { open: () => toggle(true), destroy() { clearInterval(resync); timers.splice(0).forEach(clearTimeout); window.removeEventListener('hm:changed', syncAlarms); halt(); recorder.cancel(); wave.stop(); document.removeEventListener('keydown', keys); document.documentElement.classList.remove('vx-on'); fab.remove(); layer.remove(); } };
 }

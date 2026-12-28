@@ -593,3 +593,21 @@ body .vx-caption.long { font-size: clamp(17px, 1.7vw, 22px) !important; line-hei
 .hcc-rec, .hcc-talk { gap: 5px; padding-right: 4px; }
 html:root[data-theme="light"] .hcc-ctl { background: #fff; }
 html:root[data-theme="light"] .hcc-ctl.strong { background: #f0475c; }
+
+/* Talk: two-way conversation */
+.hcc-talkbtn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px; border-radius: 999px; border: 0; background: linear-gradient(180deg, #3ee8a8, #10b981); color: #03140d; font: 700 12.5px var(--f-body); cursor: pointer; flex: none; }
+.hcc-talkbtn[hidden] { display: none; }
+.hcc-talkbtn .hcc-eq i { background: #03140d; animation: none; height: 5px; }
+.hcc-talkbtn:nth-child(n) .hcc-eq i:nth-child(2) { height: 10px; } .hcc-talkbtn .hcc-eq i:nth-child(3) { height: 7px; }
+.hcc-talkbtn.on { background: #f0475c; color: #fff; }
+.hcc-talkbtn.on .hcc-eq i { background: #fff; animation: hcc-eq .9s ease-in-out infinite; }
+.hcc-talkbtn:focus-visible, .vx-talk:focus-visible { outline: 2px solid var(--dx); outline-offset: 2px; }
+.hcc-head { gap: 8px; }
+.hcc-head .hcc-icon { flex: none; }
+body .vx-talk { flex: none; height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px 0 11px; border-radius: 999px; border: 1px solid var(--dx-line); background: rgba(16, 185, 129, .12); color: var(--dx-2); font: 650 13px var(--f-body); cursor: pointer; }
+body .vx-talk[hidden] { display: none; }
+body .vx-talk svg { width: 17px; height: 17px; }
+body .vx-talk.on { background: #f0475c; border-color: transparent; color: #fff; }
+html:root[data-theme="light"] body .vx-talk { background: #e9f8f1; color: #0b7d5a; }
+html:root[data-theme="light"] body .vx-talk.on { background: #f0475c; color: #fff; }
+@media (max-width: 560px) { body .vx-talk span, body .vx-mic span { display: none; } body .vx-talk, body .vx-mic { padding: 0 11px !important; } }
