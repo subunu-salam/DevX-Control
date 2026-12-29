@@ -68,6 +68,26 @@ export function connectionsPage(ctx) {
       ));
   }
 
+  // A second AI on a different key, used when the main one is busy or out of quota.
+  function backupAi(c) {
+    const cur = c.llmFallback || {};
+    const base = h('input', { class: 'field mono', value: cur.baseUrl || '', placeholder: 'https://api.groq.com/openai/v1', 'aria-label': 'Backup endpoint' });
+    const model = h('input', { class: 'field mono', value: cur.model || '', placeholder: 'model name', 'aria-label': 'Backup model' });
+    const key = h('input', { class: 'field mono', type: 'password', autocomplete: 'off', placeholder: cur.hasKey ? 'saved (leave empty to keep)' : 'API key', 'aria-label': 'Backup API key' });
+    const result = h('div');
+    const presets = c.presets.filter((p) => ['groq', 'gemini', 'openrouter', 'openai'].includes(p.id));
+    return h('div', { class: 'stack' }, h('hr'),
+      h('div', { class: 'row' }, h('b', {}, 'Backup AI'), tag(c.llmFallback ? 'ok' : 'idle', c.llmFallback ? cur.model : 'none')),
+      h('p', { class: 'muted small' }, 'Used when the main AI is busy or out of quota, so Harbormaster keeps answering. A free Groq key is a good backup for Gemini.'),
+      h('div', { class: 'row wrap' }, presets.map((p) => h('button', { class: 'btn sm', onclick: () => { base.value = p.baseUrl; model.value = p.model; key.placeholder = 'paste the API key'; toast(p.note, 'info'); } }, p.name))),
+      h('label', { class: 'lbl' }, 'Endpoint', base), h('label', { class: 'lbl' }, 'Model', model), h('label', { class: 'lbl' }, 'API key', key),
+      h('div', { class: 'row wrap' },
+        actionBtn({ ic: 'check', label: 'Save backup', cls: 'primary', onClick: async () => { try { await api('/connections/llm-backup', { method: 'PUT', body: { baseUrl: base.value, model: model.value, apiKey: key.value } }); toast('Backup AI saved', 'ok'); load(); } catch (e) { toast(e.message, 'bad'); } } }),
+        c.llmFallback && actionBtn({ ic: 'bolt', label: 'Test backup', onClick: async () => { clear(result); try { const r = await api('/connections/llm-backup/test', { method: 'POST' }); result.append(h('div', { class: 'banner ok', style: { margin: 0 } }, icon('check'), h('span', {}, `${r.model} answered in ${(r.ms / 1000).toFixed(1)} s: "${r.reply}"`))); } catch (e) { result.append(h('div', { class: 'banner bad', style: { margin: 0 } }, icon('alert'), h('span', {}, e.message))); } } }),
+        c.llmFallback && actionBtn({ ic: 'x', label: 'Remove backup', cls: 'danger', onClick: async () => { await api('/connections/llm-backup', { method: 'DELETE' }); load(); } })),
+      result);
+  }
+
   function aiPanel(c) {
     const cur = c.llm || {};
     const base = h('input', { class: 'field mono', value: cur.baseUrl || '', placeholder: 'https://api.groq.com/openai/v1', 'aria-label': 'Endpoint' });
@@ -90,6 +110,7 @@ export function connectionsPage(ctx) {
       h('label', { class: 'lbl' }, 'Endpoint', base), h('label', { class: 'lbl' }, 'Model', model, dl), h('label', { class: 'lbl' }, 'API key', key),
       h('div', { class: 'row wrap' }, actionBtn({ ic: 'check', label: 'Save', cls: 'primary', onClick: async () => { try { await api('/connections/llm', { method: 'PUT', body: { baseUrl: base.value, model: model.value, apiKey: key.value } }); toast('AI model saved', 'ok'); load(); } catch (e) { toast(e.message, 'bad'); } } }), test,
         c.llm && actionBtn({ ic: 'x', label: 'Remove', cls: 'danger', onClick: async () => { await api('/connections/llm', { method: 'DELETE' }); load(); } })), result,
+      backupAi(c),
       ...(c.noDocker ? [] : [h('hr'), h('b', {}, 'Run a free model on this server'), h('p', { class: 'muted small' }, `Private and free, but slower and weaker than a hosted 70B model. ${c.ollama.installed ? `Ollama is ${c.ollama.state}.` : ''}`), model7, h('div', { class: 'row' }, install), log])));
   }
 

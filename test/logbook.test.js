@@ -105,7 +105,7 @@ test('memory survives a restart', async () => {
 test('with an AI connected, its saves are applied and meeting mode follows it', async () => {
   const ai = { configured: () => true, json: async (msgs) => { assert.match(msgs[0].content, /Harbormaster/); return { say: 'Hello Salim, welcome to DevX.', people: [{ name: 'Salim', role: 'co-founder', org: 'Elister Med' }], remember: [{ kind: 'biz', text: 'Met Elister founders', project: 'Elister Med' }], followups: [{ text: 'send the proposal', due: '2026-12-26', project: 'Elister Med' }], meeting: { project: 'Elister Med', present: ['Salim'] } }; } };
   const { book } = rig({ ai });
-  const r = await book.talk('subunu', 'Salim from Elister is here');
+  const r = await book.talk('subunu', 'Let me tell you about the Elister visit');
   assert.equal(r.say, 'Hello Salim, welcome to DevX.'); assert.equal(r.ai, true);
   assert.equal(r.meeting.present[0], 'Salim');
   const v = book.view('subunu'); assert.equal(v.people[0].role, 'co-founder'); assert.equal(v.followups[0].due, '2026-12-26');
@@ -136,7 +136,7 @@ test("the meeting Subunu mentioned is raised at its hour, and 'they are with me'
   advance(150 * 60000); // 12:00
   const h = await book.hello('subunu');
   assert.match(h.say, /^Hi Subunu, how are you doing\?/);
-  assert.match(h.say, /You told me you have .*Elister meeting at 12 PM\. Are you in the meeting now, or how is it going\?/);
+  assert.match(h.say, /You have .*Elister meeting at 12 PM\. Are you in it now\?$/);
   const a = await book.talk('subunu', "Yeah, I'm in the meeting, they are with me");
   assert.match(a.say, /Hi Salim, how are you\? It's good to have the founder of Elister Med with us\./);
   assert.equal(a.meeting.project, 'Elister Med');
@@ -191,7 +191,7 @@ test('"meeting at 7:40, set a reminder and update me when it starts" said at 7:3
   advance(2 * 60e3);
   const ring = book.ring('subunu', u.id);
   assert.match(ring.say, /^Subunu, it's 7:40 PM\. A meeting is starting now\. Are you in it\?/);
-  assert.equal(book.upcoming('subunu').length, 0);
+  assert.deepEqual(book.upcoming('subunu').map((x) => x.kind), ['debrief']); // next: "how did it go?" at 8:40 PM
   const snooze = await book.talk('subunu', 'remind me again in 10 minutes');
   assert.match(snooze.say, /remind you again at 7:50 PM/);
   assert.equal(book.upcoming('subunu')[0].time, '19:50');
@@ -213,4 +213,10 @@ test('a new reminder said while another waits for an answer stays a new reminder
   const again = await book.talk('subunu', 'remind me again in 20 minutes');
   assert.match(again.say, /^Okay, I'll remind you again at 8 PM\./); // the 7:40 meeting was still waiting for an answer
   assert.match((await book.talk('subunu', 'remind me again in 5 minutes')).say, /remind you today at 7:45 PM: your reminder/);
+});
+
+test('guests: "Salim from Elister is here" greets Salim, not Elister', async () => {
+  const { book } = rig();
+  await book.talk('subunu', 'Remember that Salim is the founder of Elister');
+  assert.match((await book.talk('subunu', 'Salim from Elister is here')).say, /^Hi Salim, how are you\? It's good to have the founder of Elister/);
 });

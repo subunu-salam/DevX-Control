@@ -26,6 +26,7 @@ import { makeSettings } from './lib/settings.js';
 import { makeGit, worktreeChanges } from './lib/gitx.js';
 import { makeIntegrations } from './lib/integrations.js';
 import { transcribe, canHear } from './lib/hear.js';
+import { PLAYBOOK } from './lib/playbook.js';
 import { makeGithub } from './lib/github.js';
 import { makePublicGit } from './lib/gitpublic.js';
 import { cleanHosted, hostedAllows, hostedReason } from './lib/hosted.js';
@@ -346,7 +347,8 @@ api.use((req, res, next) => {
 api.get('/voice/hello', wrap(async (req, res) => res.json(await logbook.hello(me(req), { mark: req.query.mark !== '0' }))));
 api.post('/voice/talk', wrap(async (req, res) => { const text = String(req.body?.text || '').slice(0, 1000); if (!text.trim()) return badRequest(res, 'Say something to Harbormaster.'); res.json(await logbook.talk(me(req), text)); }));
 api.get('/voice/upcoming', (req, res) => res.json({ now: Date.now(), items: logbook.upcoming(me(req)) }));
-api.post('/voice/ring', (req, res) => { const r = logbook.ring(me(req), String(req.body?.id || '')); if (!r) return notFound(res, 'Reminder'); res.json(r); });
+api.post('/voice/ring', (req, res) => { const r = logbook.ring(me(req), String(req.body?.id || ''), req.body?.kind === 'debrief' ? 'debrief' : 'start'); if (!r) return notFound(res, 'Reminder'); res.json(r); });
+api.get('/voice/playbook', (req, res) => res.json({ rules: PLAYBOOK }));
 api.get('/voice/ears', (req, res) => res.json({ server: canHear([integrations.llm(), integrations.llmFallback?.()]) }));
 api.post('/voice/hear', wrap(async (req, res) => {
   const audio = String(req.body?.audio || ''); const mime = /^audio\/[a-z0-9.+-]+$/i.test(req.body?.mime || '') ? req.body.mime : 'audio/wav';
@@ -1205,7 +1207,7 @@ api.get('/connections', wrap(async (req, res) => {
   const [gh, host] = await Promise.all([github.status(), ops.hostInfo().catch(() => null)]);
   res.json({ ...integrations.pub(), githubStatus: gh, aiGateway: llm.gateway(), noDocker: env.NO_DOCKER === '1', ollama: { installed: !!monitor.containers.ollama, state: monitor.containers.ollama?.state || null }, memTotal: host?.memTotal || null, presets: [
     { id: 'ollama', name: 'Ollama on this server', baseUrl: 'http://ollama:11434/v1', model: 'qwen2.5-coder:7b', key: false, note: 'Free and private. Needs about 6 GB of free RAM for the 7B model.' },
-    { id: 'groq', name: 'Groq (free tier)', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', key: true, note: 'Free key from console.groq.com. Fast and strong.' },
+    { id: 'groq', name: 'Groq (free tier)', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', key: true, note: 'Free key from console.groq.com. Very fast; the free plan allows about 100 requests a day per model, so it suits a backup best.' },
     { id: 'xai', name: 'Grok (xAI)', baseUrl: 'https://api.x.ai/v1', model: 'grok-3-mini', key: true, note: 'Key from console.x.ai. Press Test, then pick any model your account lists.' },
     { id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', key: true, note: 'Key from platform.openai.com.' },
     { id: 'anthropic', name: 'Claude (Anthropic)', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-4-5', key: true, note: 'Key from console.anthropic.com. Uses Anthropic OpenAI-compatible endpoint.' },
@@ -1491,6 +1493,9 @@ api.delete('/apps/:id', wrap(async (req, res) => {
 }));
 api.get('/dns/domains', wrap(async (req, res) => res.json({ ...(await dns.domains()), serverIp: registry.serverIp })));
 api.delete('/connections/llm', (req, res) => { integrations.clearLlm(); res.status(204).end(); });
+api.put('/connections/llm-backup', wrap(async (req, res) => { try { integrations.setLlmFallback(req.body || {}); } catch (e) { return badRequest(res, e.message); } audit('settings', null, `Backup AI model set to ${req.body.model}`, 'info'); res.json(integrations.pub().llmFallback); }));
+api.delete('/connections/llm-backup', (req, res) => { integrations.clearLlmFallback(); res.status(204).end(); });
+api.post('/connections/llm-backup/test', wrap(async (req, res) => { try { res.json(await llm.testBackup()); } catch (e) { badRequest(res, e.message); } }));
 api.post('/connections/llm/test', wrap(async (req, res) => res.json(await llm.test())));
 api.get('/connections/llm/models', wrap(async (req, res) => res.json({ models: await llm.models() })));
 api.post('/connections/ollama/install', wrap(async (req, res) => {

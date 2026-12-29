@@ -334,15 +334,15 @@ export function mountVoice({ greet = false } = {}) {
   }
   const rung = new Set();
   async function ring(item) {
-    if (rung.has(item.id)) return; rung.add(item.id);
-    let r; try { r = await api('/voice/ring', { method: 'POST', body: { id: item.id } }); } catch { return; } // already handled in another tab
+    const key = `${item.id}:${item.kind || 'start'}`; if (rung.has(key)) return; rung.add(key);
+    let r; try { r = await api('/voice/ring', { method: 'POST', body: { id: item.id, kind: item.kind || 'start' } }); } catch { return; } // already handled, or still in the meeting
     if (!hello) await loadHello({ speak: false });
     spoke = true; if (!open) toggle(true);
     if (recorder.state !== 'idle') recorder.cancel();
     chime(); notify('Harbormaster', r.say);
     logLine('hm', r.say); window.dispatchEvent(new CustomEvent('hm:said', { detail: r.say }));
     // after asking, it listens for the answer (when this browser can listen)
-    if (canRec) { talkMode = true; turnsLeft = 3; paintTalk(); } // a short exchange, so it never keeps listening to a meeting
+    if (canRec) { talkMode = true; turnsLeft = item.kind === 'debrief' ? 5 : 3; paintTalk(); } // a short exchange, so it never keeps listening to a meeting
     setTimeout(() => show(r.say, { speak: true }), 650);
   }
   function headsUp(item) { const line = `In 5 minutes: ${item.text}.`; toast(line); notify('Harbormaster', line); }
@@ -353,7 +353,7 @@ export function mountVoice({ greet = false } = {}) {
     for (const it of d.items || []) {
       const wait = it.at - skew - Date.now();
       timers.push(setTimeout(() => ring(it), Math.max(0, wait)));
-      if (wait > 5.5 * 60e3) timers.push(setTimeout(() => headsUp(it), wait - 5 * 60e3));
+      if (it.kind !== 'debrief' && wait > 5.5 * 60e3) timers.push(setTimeout(() => headsUp(it), wait - 5 * 60e3));
     }
   }
   syncAlarms();
