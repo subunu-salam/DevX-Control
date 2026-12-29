@@ -27,6 +27,7 @@ import { makeGit, worktreeChanges } from './lib/gitx.js';
 import { makeIntegrations } from './lib/integrations.js';
 import { transcribe, canHear } from './lib/hear.js';
 import { PLAYBOOK } from './lib/playbook.js';
+import { packPage } from './lib/assets.js';
 import { makeGithub } from './lib/github.js';
 import { makePublicGit } from './lib/gitpublic.js';
 import { cleanHosted, hostedAllows, hostedReason } from './lib/hosted.js';
@@ -1208,10 +1209,10 @@ api.get('/connections', wrap(async (req, res) => {
   res.json({ ...integrations.pub(), githubStatus: gh, aiGateway: llm.gateway(), noDocker: env.NO_DOCKER === '1', ollama: { installed: !!monitor.containers.ollama, state: monitor.containers.ollama?.state || null }, memTotal: host?.memTotal || null, presets: [
     { id: 'ollama', name: 'Ollama on this server', baseUrl: 'http://ollama:11434/v1', model: 'qwen2.5-coder:7b', key: false, note: 'Free and private. Needs about 6 GB of free RAM for the 7B model.' },
     { id: 'groq', name: 'Groq (free tier)', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', key: true, note: 'Free key from console.groq.com. Very fast; the free plan allows about 100 requests a day per model, so it suits a backup best.' },
-    { id: 'xai', name: 'Grok (xAI)', baseUrl: 'https://api.x.ai/v1', model: 'grok-3-mini', key: true, note: 'Key from console.x.ai. Press Test, then pick any model your account lists.' },
+    { id: 'xai', name: 'Grok (xAI)', baseUrl: 'https://api.x.ai/v1', model: 'grok-4.3', key: true, note: 'Paid per use, no free tier: add credit at console.x.ai, then paste the key. Press Test; any model your account lists works.' },
     { id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', key: true, note: 'Key from platform.openai.com.' },
     { id: 'anthropic', name: 'Claude (Anthropic)', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-4-5', key: true, note: 'Key from console.anthropic.com. Uses Anthropic OpenAI-compatible endpoint.' },
-    { id: 'gemini', name: 'Google Gemini (free tier)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest', key: true, note: 'Free key from aistudio.google.com.' },
+    { id: 'gemini', name: 'Google Gemini (free tier)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-lite-latest', key: true, note: 'Free key from aistudio.google.com. Flash-Lite is fast and has the biggest free daily allowance; the newest Flash models allow only a few requests a day for free.' },
     { id: 'openrouter', name: 'OpenRouter (free models)', baseUrl: 'https://openrouter.ai/api/v1', model: 'deepseek/deepseek-chat-v3-0324:free', key: true, note: 'Free key from openrouter.ai. Free models are rate limited.' },
   ] });
 }));
@@ -1777,6 +1778,16 @@ app.get('/themes/:file', (req, res) => {
 app.use((req, res, next) => /^\/jarvis(?:\/|$)/i.test(req.path) ? notFound(res, 'Page') : next());
 
 /* ---- static UI ---- */
+// Fewer round trips on every visit: one stylesheet, all modules preloaded (lib/assets.js). PACK_ASSETS=0 serves files as written.
+if (env.PACK_ASSETS !== '0') {
+  let packed = null; const page = () => (packed ||= packPage(path.join(here, 'public')));
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    if (req.path === '/' || req.path === '/index.html') return res.set('Cache-Control', 'no-cache').type('html').send(page().html);
+    if (req.path === page().cssPath) return res.set('Cache-Control', 'public, max-age=31536000, immutable').type('css').send(page().css);
+    next();
+  });
+}
 app.use(express.static(path.join(here, 'public'), { maxAge: '1h', setHeaders: (res, p) => { if (p.endsWith('index.html')) res.set('Cache-Control', 'no-cache'); } }));
 app.get('/openapi.yaml', (req, res) => res.sendFile(path.join(here, 'openapi.yaml')));
 app.use((err, req, res, next) => {

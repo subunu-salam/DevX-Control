@@ -147,3 +147,30 @@ test('ai-role: an empty AI answer is never shown as "Okay."', async () => {
   const r = await say('How is the team doing this week?');
   assert.notEqual(r.trim(), 'Okay.'); assert.ok(r.length > 20);
 });
+
+test('scheduling: every example in the rulebook saves the right day, time and end', async () => {
+  const cases = [
+    ['09:00', 'I have a meeting with the Elister team at 12 PM today', '2026-12-29 12:00 a meeting with the Elister team'],
+    ['09:00', 'Tomorrow we have the Elister meeting at 12 PM', '2026-12-30 12:00 the Elister meeting'],
+    ['19:38', 'Meeting at 7:40', '2026-12-29 19:40 a meeting'],
+    ['10:00', 'Call with Jumbo at 9', '2026-12-29 21:00 a call with Jumbo'],
+    ['10:00', 'Remind me to call Salim in 10 minutes', '2026-12-29 10:10 a call with Salim'],
+    ['10:00', 'Demo for Nexus on Friday at 3', '2027-01-01 15:00 a demo for Nexus'],
+    ['09:00', 'I have a meeting from 12 to 1:30 with the Elister team', '2026-12-29 12:00-13:30 a meeting with the Elister team'],
+    ['09:00', 'Client call at 3 pm till 4:30', '2026-12-29 15:00-16:30 the client call'],
+    ['09:00', 'Schedule a meeting with Salim tomorrow at 11', '2026-12-30 11:00 a meeting with Salim'],
+  ];
+  for (const [clock, said, want] of cases) {
+    const { book, go } = rig(); go(clock);
+    await book.talk('subunu', said);
+    const f = book.view('subunu').followups[0];
+    assert.equal(`${f.due} ${f.time}${f.end ? `-${f.end}` : ''} ${f.text}`, want, said);
+  }
+});
+
+test('scheduling: a meeting with an end time is asked about at that end time', async () => {
+  const { book } = rig();
+  await book.talk('subunu', 'I have a meeting from 12 to 1:30 with the Elister team');
+  const end = book.upcoming('subunu').find((x) => x.kind === 'debrief');
+  assert.equal(end.at, at('13:30'));
+});

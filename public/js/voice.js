@@ -7,6 +7,7 @@ import { hmMark } from './hm-mark.js';
 import { h, clear, toast } from './ui.js';
 import { api } from './api.js';
 import { makeRecorder, recordingSupported } from './hm-io.js';
+import { getHello } from './hm-hello.js';
 
 const canSpeak = 'speechSynthesis' in window;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -303,7 +304,7 @@ export function mountVoice({ greet = false } = {}) {
   }
   async function loadHello({ speak }) {
     try {
-      hello = await api('/voice/hello');
+      hello = await getHello();
       clear(log); logLine('hm', hello.say); paintMeeting(hello.meeting); aiNote.hidden = !!hello.ai;
       fab.dataset.news = hello.changes?.length || hello.ask ? '1' : '';
       if (open) { paintPlates(hello); spoke = !!speak; show(hello.say, { speak, intro: true }); }

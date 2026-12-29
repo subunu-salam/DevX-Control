@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { packPage } from '../lib/assets.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.resolve(process.argv[2] || path.join(root, '.vercel/output'));
@@ -14,6 +15,11 @@ const noJarvis = (src) => !/[\\/](public|lib)[\\/]jarvis$/.test(src); // disable
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(fn, { recursive: true });
 fs.cpSync(path.join(root, 'public'), path.join(out, 'static'), { recursive: true, filter: noJarvis });
+// one stylesheet and preloaded modules, so a visit needs far fewer round trips (lib/assets.js)
+const packed = packPage(path.join(root, 'public'));
+fs.writeFileSync(path.join(out, 'static/index.html'), packed.html);
+fs.writeFileSync(path.join(out, 'static', packed.cssPath), packed.css);
+console.log(`Packed ${packed.sheets} stylesheets into ${packed.cssPath}; ${packed.modules} modules preloaded`);
 for (const f of ['server.js', 'package.json', 'openapi.yaml', 'apps.demo.json', 'vercel', 'lib', 'public/js/lib'])
   fs.cpSync(path.join(root, f), path.join(fn, f), { recursive: true, filter: noJarvis });
 // Vercel functions have no git, but repo scans and Studio need it: take the build machine's copy and the libraries it uses.
@@ -42,6 +48,10 @@ const headers = {
 };
 json(path.join(out, 'config.json'), { version: 3, crons: [{ path: '/cron/daily', schedule: '30 2 * * *' }], routes: [
   { src: '/(?!preview/|api/|themes/|whatsnew/).*', headers, continue: true },
+  // files whose name changes with their content, and libraries that never change, are kept by the browser
+  { src: '/css/pack-[0-9a-f]+\\.css', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
+  { src: '/(?:vendor|fonts)/.*', headers: { 'Cache-Control': 'public, max-age=2592000' }, continue: true },
+  { src: '/(?:index\\.html)?', headers: { 'Cache-Control': 'no-cache' }, continue: true },
   { handle: 'filesystem' },
   { src: '/.*', dest: '/server' },
 ] });

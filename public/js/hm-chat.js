@@ -6,6 +6,7 @@ import { h, clear, icon } from './ui.js';
 import { api } from './api.js';
 import { hmMark } from './hm-mark.js';
 import { makeRecorder, makeSpeaker, recordingSupported } from './hm-io.js';
+import { getHello } from './hm-hello.js';
 
 const ASKS = ['What needs attention?', 'Brief me', 'What is coming up?'];
 const pref = (k, d) => { try { const v = localStorage.getItem(`vx-${k}`); return v == null ? d : v === '1'; } catch { return d; } };
@@ -114,6 +115,6 @@ export function hmChat() {
     // the words wait in the box: check them, then press Send (the reply is then read aloud)
     if (t) { spokenTurn = true; send.classList.add('ready'); input.focus(); }
   });
-  api('/voice/hello').then((g) => { line('hm', g.say); if (!g.ai) status.lastChild.textContent = 'Online, basic mode'; }).catch(() => line('hm', 'Hello. Ask me what needs attention, or tell me something to remember.'));
+  getHello().then((g) => { line('hm', g.say); if (!g.ai) status.lastChild.textContent = 'Online, basic mode'; }).catch(() => line('hm', 'Hello. Ask me what needs attention, or tell me something to remember.'));
   return el;
 }
