@@ -88,7 +88,7 @@ export function dbExplorer(ctx, app) {
     mainEl.append(h('div', { class: 'grid-wrap' }, h('table', { class: 'grid' }, h('thead', {}, head), h('tbody', {}, body.length ? body : h('tr', {}, h('td', { colspan: cols.length + 1 }, emptyState(st.q ? 'No matches' : 'This table is empty', st.q ? 'Try a different search.' : 'Add a row to get started.')))))));
     const from = d.total ? d.offset + 1 : 0, to = Math.min(d.offset + d.limit, d.total);
     mainEl.append(h('div', { class: 'dbx-foot' },
-      h('span', { class: 'muted small' }, `${from.toLocaleString()}–${to.toLocaleString()} of ${d.total.toLocaleString()}`, d.editable ? ' · double-click a cell to edit' : ''), h('span', { class: 'grow' }),
+      h('span', { class: 'muted small' }, `${from.toLocaleString()}–${to.toLocaleString()} of ${d.total.toLocaleString()}`, d.editable ? ', double-click a cell to edit' : ''), h('span', { class: 'grow' }),
       h('select', { class: 'field sm', 'aria-label': 'Rows per page', onchange: (e) => { st.limit = +e.target.value; st.offset = 0; loadRows(); } }, [25, 50, 100, 250].map((n) => h('option', { value: n, selected: n === st.limit }, `${n} / page`))),
       h('button', { class: 'btn sm', disabled: d.offset === 0, onclick: () => { st.offset = Math.max(0, st.offset - st.limit); loadRows(); } }, 'Previous'),
       h('button', { class: 'btn sm', disabled: to >= d.total, onclick: () => { st.offset += st.limit; loadRows(); } }, 'Next')));
@@ -123,7 +123,7 @@ export function dbExplorer(ctx, app) {
       const nul = h('input', { type: 'checkbox', checked: editing && row[c.name] === null, 'aria-label': `${c.name} is NULL` });
       nul.addEventListener('change', () => { input.disabled = nul.checked; });
       if (nul.checked) input.disabled = true;
-      return { c, input, nul, el: h('label', { class: 'frow' }, h('span', { class: 'fl' }, h('b', { class: 'mono' }, c.name), h('small', {}, c.type, c.pk ? ' · key' : '')), input, c.nullable && h('span', { class: 'nulbox' }, nul, 'NULL')) };
+      return { c, input, nul, el: h('label', { class: 'frow' }, h('span', { class: 'fl' }, h('b', { class: 'mono' }, c.name), h('small', {}, c.type, c.pk ? ', key' : '')), input, c.nullable && h('span', { class: 'nulbox' }, nul, 'NULL')) };
     });
     const err = h('p', { class: 'err', role: 'alert' });
     const save = actionBtn({ ic: 'check', label: editing ? 'Save changes' : 'Add row', cls: 'primary', onClick: async () => {
@@ -210,7 +210,7 @@ export function dbExplorer(ctx, app) {
       : h('p', { class: 'muted small' }, 'No structure changes yet. Every change is tested, backed up and listed here.'));
     clear(pane).append(...out);
   }
-  const describeOps = (ops) => (ops || []).map((o) => ({ add_column: `+ ${o.name}`, drop_column: `- ${o.name}`, rename_column: `${o.from} → ${o.to}`, set_type: `${o.name}: ${o.type}`, set_nullable: `${o.name}: ${o.nullable === false ? 'required' : 'optional'}`, set_default: `${o.name}: default`, add_index: `index ${(o.columns || []).join(',')}`, drop_index: `drop index ${o.name}`, rename_table: `table → ${o.to}`, create_table: `new table ${o.name}`, drop_table: `drop table ${o.name}` }[o.op] || o.op)).join(' · ');
+  const describeOps = (ops) => (ops || []).map((o) => ({ add_column: `+ ${o.name}`, drop_column: `- ${o.name}`, rename_column: `${o.from} to ${o.to}`, set_type: `${o.name}: ${o.type}`, set_nullable: `${o.name}: ${o.nullable === false ? 'required' : 'optional'}`, set_default: `${o.name}: default`, add_index: `index ${(o.columns || []).join(',')}`, drop_index: `drop index ${o.name}`, rename_table: `table to ${o.to}`, create_table: `new table ${o.name}`, drop_table: `drop table ${o.name}` }[o.op] || o.op)).join(', ');
 
   async function undo(x) {
     if (!(await confirmDialog({ title: 'Undo this change?', body: `${describeOps(x.ops)}. The structure goes back to how it was before.`, confirm: 'Undo change' }))) return;

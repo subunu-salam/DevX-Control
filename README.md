@@ -1,4 +1,30 @@
-# DevX Control
+# DevX Harbor
+
+DevX Harbor is its own setup, separate from DevX Control: own branch (`fleet`), own Vercel project, own keys, own private storage and own users. Nothing you change in one shows up in the other.
+
+**Keys.** `.env.example` lists every setting with dummy values. `npm run keys` makes a private `.env` from it with new random keys. Never commit that file: this repo is public. On Vercel the same names go under Settings, Environment Variables.
+
+## What Harbor adds
+
+**Harbormaster (always-on watch).** Checks every live project around the clock. When one goes down it looks again after 20 seconds to be sure, then sends everyone on call a WhatsApp message (free, through CallMeBot) with the likely cause and a personal "I am on it" link. Critical projects (LocaLink by default) repeat every 10 minutes until someone taps the link or the project recovers, and everyone gets a message when it is back. Keys are stored encrypted with `VAULT_KEY`; numbers are only shown masked. The outside schedule lives in a tiny public repo (see `ops/harbor-watch/`), so this repo can stay private: GitHub runs it free every 5 minutes and it also warns on WhatsApp directly if Harbor itself stops answering.
+
+**Team chat (Telegram).** Harbor joins the team's Telegram group as a bot (set up on the Harbormaster page: BotFather token, Connect, then `/link <code>` in the group). Each confirmed outage becomes its own thread with the likely cause, an "I'm on it" button and a "Last time" note from the previous outage of the same project; recovery is posted in the thread with a short write-up. The morning briefing and Autopilot changes waiting for review are posted there too (approving stays in Harbor, behind sign-in). Commands: `/status [name]`, `/incidents`, `/briefing`, `/ack`, `/oncall`; mentioning the bot with a question uses the AI model if one is connected. Only the linked group is heard, and Telegram proves each call with a secret header.
+
+The Harbor section in the menu also has:
+
+- **Briefing.** Every morning at about 8:00 IST (a Vercel cron on `/cron/daily`) Harbor sends one message to Telegram or a webhook: what is down, what is slow, certificates running out, updates waiting. The page can also read it aloud.
+- **Incidents.** When a live project stops answering, Harbor opens an incident, works out a likely cause (a plan limit, a crash, a recent commit, DNS, an expired certificate, a sleeping free server) and puts the cause and what to do in the alert. Recovery closes it.
+- **Health score.** One grade per project from uptime, speed, certificate, incidents and open code findings. Parts with no data are left out.
+- **Plan limits.** Reads each repo to find the outside services it depends on (Turso, Atlas, Neon, Supabase, Upstash and others), links to their usage pages, and flags the one that is breaking a site.
+- **Settings check.** Lists environment variables the code reads but the host is missing, using a read-only Vercel token or Render key saved (encrypted) on the page.
+- **Client pages.** A public status page per client at `/status/<code>` with only their projects, a monthly report to save as PDF, and a view-only demo login.
+- **TV wall.** A full-screen office view: harbour, big tiles, IST clock and a red ticker when something breaks.
+
+Checks run when someone has Harbor open. For alerts within minutes at other times, point a free uptime pinger at `/cron/check` with `Authorization: Bearer <CRON_SECRET>`.
+
+**Look.** "Bridge at night" (`public/css/ops.css`, loaded last): sea-ink consoles with depth, brass for what is selected, signal-flag colours only for status, a faint chart grid behind everything. Barlow and Barlow Condensed (port-signage type). A layered 3D sign-in console that tilts with the pointer and swings away as the camera sails into the port; pages swing in from a tilted plane.
+
+**The port view.** `public/js/port.js` draws a container terminal at blue hour (golden afternoon in the light theme), entirely in code (no images): water with sun glints, gantry cranes, a container yard, the city and hills. Each live project is a container ship, and its distance from the berth is its real answer time; a project that is down lies at anchor with a red beacon. `public/js/stage.js` decides when it draws. It stops drawing when off screen, lowers its resolution on slow devices, then falls back to a still picture, or to the original radar without WebGL.
 
 One dashboard for every DevX app: live status, start/stop/restart, logs, database browser and editor, GitHub updates with optional auto-pull, encrypted credential vault, backups, TLS/DNS checks and alerts.
 
@@ -6,7 +32,7 @@ One dashboard for every DevX app: live status, start/stop/restart, logs, databas
 
 ## Install (any OS)
 
-DevX Control has no npm dependencies. It needs **Node 20+** and, to manage containers, **Docker** (Docker Desktop on Windows and macOS).
+DevX Harbor has no npm dependencies. It needs **Node 20+** and, to manage containers, **Docker** (Docker Desktop on Windows and macOS).
 
 | System | Command |
 |---|---|
@@ -38,7 +64,7 @@ What works there without a server: public repos (Studio, repo scans, Autopilot's
 Anything that runs `git` or `docker` (onboarding a repo, Autopilot fixes, real deploys) needs a server.
 
 ## Features
-- **Fleet:** radar, health, CPU/memory, response history, start/stop/restart per app.
+- **Overview:** radar, health, CPU/memory, response history, start/stop/restart per app.
 - **Database tab:** tables, search, sort, edit cells (double-click), add/edit/delete rows, CSV export, SQL console (read-only unless you turn on "Allow changes"). Postgres and SQLite apps. Tables without a primary key are read-only in the grid.
 - **Updates:** latest GitHub commit per app (newest first), what is pending, Pull and deploy, Pull all. **Auto-pull is off for every app** until you switch it on; it only fast-forwards and skips an app with uncommitted changes on the server. GitHub is checked every `GIT_CHECK_MIN` minutes (default 5).
 - **Vault:** save your own logins and API keys per app, encrypted (AES-256-GCM) with `VAULT_KEY`. Each reveal is logged.

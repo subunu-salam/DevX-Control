@@ -2,7 +2,7 @@ import { h, clear, icon, toast, copy, actionBtn, confirmDialog } from '../ui.js'
 import { api } from '../api.js';
 
 export function accountPage(ctx) {
-  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Account' }]);
+  ctx.crumbs([{ label: 'Command center', href: '#/' }, { label: 'Account' }]);
   const host = h('div', { class: 'stack' });
   const field = (id, label, type = 'password', ac = 'new-password') => { const i = h('input', { class: 'field', id, type, autocomplete: ac, required: true }); return { i, el: h('label', { class: 'lbl', for: id }, label, i) }; };
 

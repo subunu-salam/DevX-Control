@@ -1,10 +1,10 @@
-// Console look for DevX Control itself (not the apps it manages).
+// Console look for DevX Harbor itself (not the apps it manages).
 // Pure data + CSS builder: no DOM, so the browser skin and the tests share it.
-// Color shifts only the violet family already in the stylesheets. Status colors stay put.
+// Color shifts only the lagoon (and older violet) family already in the stylesheets. Status colors stay put.
 // Kit and axis CSS uses fixed tokens only — never raw user strings.
 
 export const SCHEMES = {
-  violet: { label: 'Violet', hue: null, dot: '#b69cff' },
+  violet: { label: 'Lagoon', hue: null, dot: '#4fd6de' },
   iris: { label: 'Iris', hue: 255, dot: '#a78bfa' },
   grape: { label: 'Grape', hue: 282, dot: '#a855f7' },
   purple: { label: 'Purple', hue: 275, dot: '#c084fc' },
@@ -32,7 +32,7 @@ export const SCHEMES = {
 
 // One-click console themes: a color plus a component kit. Fine-tuning stays available after.
 export const CONSOLE_THEMES = [
-  { id: 'orbital', label: 'Orbital', note: 'Violet glass', scheme: 'violet', kit: 'orbital' },
+  { id: 'orbital', label: 'Orbital', note: 'Lagoon glass', scheme: 'violet', kit: 'orbital' },
   { id: 'midnight', label: 'Midnight', note: 'Indigo, flat', scheme: 'indigo', kit: 'minimal' },
   { id: 'aurora', label: 'Aurora', note: 'Cyan frost', scheme: 'cyan', kit: 'glass' },
   { id: 'signal', label: 'Signal', note: 'Green glow', scheme: 'green', kit: 'neon' },
@@ -144,6 +144,7 @@ const hsl2rgb = (h, s, l) => {
 };
 const shift = (r, g, b, T) => {
   const [h, sat, l] = rgb2hsl(r, g, b);
+  if (sat >= .12 && h >= 170 && h < 235) return hsl2rgb(T + (h - 190), sat, l);
   if (sat < .12 || h < 235 || h > 335) return [r, g, b];
   return hsl2rgb(T + (h - 265) * .55, sat, l);
 };

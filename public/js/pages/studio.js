@@ -35,7 +35,7 @@ function filesView(app) {
   };
   api(`/studio/${app.id}/tree`).then((t) => {
     clear(box).append(h('div', { class: 'split' },
-      h('section', { class: 'panel hud' }, h('div', { class: 'panel-head' }, h('h2', {}, 'Repository files'), h('span', { class: 'grow' }), tagEl('live', `${t.repo} · ${t.count} files${t.truncated ? '+' : ''}`)), treeView(t.tree, show)),
+      h('section', { class: 'panel hud' }, h('div', { class: 'panel-head' }, h('h2', {}, 'Repository files'), h('span', { class: 'grow' }), tagEl('live', `${t.repo}, ${t.count} files${t.truncated ? '+' : ''}`)), treeView(t.tree, show)),
       h('section', { class: 'panel hud' }, h('div', { class: 'panel-head' }, title), code)));
     clear(title).append(h('span', { class: 'muted' }, 'Pick a file on the left')); window.dispatchEvent(new Event('dc:content'));
   }).catch((e) => clear(box).append(fail(e)));
@@ -48,7 +48,7 @@ function storageView(app) {
   api(`/studio/${app.id}/stores`).then(({ data }) => {
     const cards = data.map((s) => h('article', { class: 'panel hud store', dataset: { s: s.state } },
       h('div', { class: 'st-top' }, h('span', { class: 'st-ic' }, icon(kindIc[s.kind] || 'db', 22)), h('div', {}, h('div', { class: 'hud-eyebrow' }, s.kind), h('h3', {}, s.name)), h('span', { class: 'grow' }), tagEl(s.state, s.state === 'ok' ? 'in sync' : s.state === 'warn' ? 'needs attention' : 'missing')),
-      h('dl', { class: 'kv' }, h('dt', {}, 'Runs at'), h('dd', { class: 'mono' }, s.where), h('dt', {}, 'Found in'), h('dd', { class: 'mono' }, s.found), s.size || s.rows ? [h('dt', {}, 'Size'), h('dd', {}, [s.size, s.rows].filter(Boolean).join(' · '))] : '', h('dt', {}, 'Backup'), h('dd', {}, s.backup)),
+      h('dl', { class: 'kv' }, h('dt', {}, 'Runs at'), h('dd', { class: 'mono' }, s.where), h('dt', {}, 'Found in'), h('dd', { class: 'mono' }, s.found), s.size || s.rows ? [h('dt', {}, 'Size'), h('dd', {}, [s.size, s.rows].filter(Boolean).join(', '))] : '', h('dt', {}, 'Backup'), h('dd', {}, s.backup)),
       s.note && h('p', { class: 'muted small st-note' }, s.note),
       s.id === 'db' && app.hasDb && h('div', { class: 'row wrap st-acts' }, h('a', { class: 'btn sm', href: `#/app/${app.id}/database` }, icon('table', 14), 'Open explorer'))));
     clear(box).append(data.length ? h('div', { class: 'grid-cards' }, cards) : emptyState('No storage found', `${app.name} has no database, volume or external store that the server or the repo points to.`));
@@ -64,7 +64,7 @@ function schemaView(app) {
     const cards = sc.tables.map((t) => h('article', { class: 'panel hud tbl-card' }, h('div', { class: 'panel-head' }, icon('table', 18), h('h2', { class: 'mono' }, t.t), h('span', { class: 'grow' }), h('span', { class: 'muted small' }, `${(t.rows ?? 0).toLocaleString()} rows`)),
       h('div', { class: 'cols-list' }, t.cols.map(([n, ty, k]) => h('div', { class: 'col-row' }, h('b', { class: 'mono' }, n), h('span', { class: 'mono muted' }, ty), k && h('span', { class: 'chip' }, k))))));
     clear(box).append(h('div', { class: 'stack' },
-      h('section', { class: 'panel hud' }, h('div', { class: 'panel-head' }, h('h2', {}, 'Live schema vs the repo'), h('span', { class: 'grow' }), tagEl('ok', `${sc.tables.length} tables · ${dr.migrations} migration files`)),
+      h('section', { class: 'panel hud' }, h('div', { class: 'panel-head' }, h('h2', {}, 'Live schema vs the repo'), h('span', { class: 'grow' }), tagEl('ok', `${sc.tables.length} tables, ${dr.migrations} migration files`)),
         h('div', { class: 'drift' }, dr.notes.length ? dr.notes.map((d) => h('div', { class: `banner ${d.sev === 'warn' ? 'warn' : ''}`, style: { margin: 0 } }, icon('alert'), h('span', {}, d.msg))) : h('div', { class: 'banner ok', style: { margin: 0 } }, icon('check'), h('span', {}, 'The live database matches what the migrations declare.')))),
       cards.length ? h('div', { class: 'grid-cards' }, cards) : emptyState('No tables yet', 'The database exists but has no tables.')));
     window.dispatchEvent(new Event('dc:content'));
@@ -77,7 +77,7 @@ function startTask(app, title, detail, done) {
 }
 
 function planDialog(app, t) {
-  const steps = [['Branch', `autopilot/f-…-${t.id}`], ['Edit', `${t.files} file${t.files === 1 ? '' : 's'} · AI fixer`], ['Check', 'Run the repo tests and the scanners'], ['Report', 'Frontend and backend impact, rollback plan'], ['Wait for you', 'Nothing deploys until you approve']];
+  const steps = [['Branch', `autopilot/f-…-${t.id}`], ['Edit', `${t.files} file${t.files === 1 ? '' : 's'}, AI fixer`], ['Check', 'Run the repo tests and the scanners'], ['Report', 'Frontend and backend impact, rollback plan'], ['Wait for you', 'Nothing deploys until you approve']];
   const d = h('div', { class: 'dialog wide hud', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tp-t' },
     h('div', { class: 'hud-eyebrow' }, `${t.group} change`), h('h2', { id: 'tp-t' }, `${t.from} to ${t.to}`), h('p', { class: 'muted' }, t.title),
     h('ol', { class: 'plan' }, steps.map(([a, b]) => h('li', {}, h('b', {}, a), h('span', { class: 'muted small' }, b)))),

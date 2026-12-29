@@ -50,7 +50,7 @@ export function appPage(ctx) {
   const cleanup = [];
   const HOSTED_TABS = ['overview', 'source', 'secrets', 'visual', 'look', 'upgrades', 'releases', 'activity'];
   const TABS = ALL_TABS.filter(([k]) => (!app.hosted || HOSTED_TABS.includes(k)) && (k !== 'database' || app.hasDb) && (ctx.me?.admin !== false || !['database', 'secrets', 'domain'].includes(k)));
-  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: app.name }]);
+  ctx.crumbs([{ label: 'Command center', href: '#/' }, { label: app.name }]);
 
   /* ---------- header ---------- */
   const orbSlot = h('span'), word = h('span', { class: 'status-word' }), metaRow = h('div', { class: 'meta' }), ctas = h('div', { class: 'ctas' });
@@ -64,12 +64,12 @@ export function appPage(ctx) {
     try {
       const { data = [] } = await api(`/apps/${id}/deployments`);
       if (!data.length) { toast('No saved deployment versions are available yet.', 'bad'); return; }
-      const select = h('select', { class: 'field', 'aria-label': 'Saved deployment' }, data.map((v) => h('option', { value: v.id }, `${v.baseline ? 'Current version · ' : ''}${v.label} · ${fmt.ago(v.at)}`)));
+      const select = h('select', { class: 'field', 'aria-label': 'Saved deployment' }, data.map((v) => h('option', { value: v.id }, `${v.baseline ? 'Current version, ' : ''}${v.label}, ${fmt.ago(v.at)}`)));
       const cancel = h('button', { class: 'btn', type: 'button' }, 'Cancel');
       const confirm = h('button', { class: 'btn danger', type: 'button' }, 'Back up and roll back');
       const dlg = h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rollback-title' },
         h('h2', { id: 'rollback-title' }, `Roll back ${app.name}`),
-        h('p', { class: 'muted' }, 'Choose one of the five most recent saved versions. DevX Control will back up the current source and local database, rebuild the selected version, preserve the existing Caddy route, and check the app health.'),
+        h('p', { class: 'muted' }, 'Choose one of the five most recent saved versions. DevX Harbor will back up the current source and local database, rebuild the selected version, preserve the existing Caddy route, and check the app health.'),
         select, h('p', { class: 'muted small' }, 'Tracking starts with the current version. New successful deployments add a rollback point automatically; older deployments that were not tracked cannot be reconstructed.'),
         h('div', { class: 'acts' }, cancel, confirm));
       const m = modal(dlg); cancel.addEventListener('click', () => m.close());
@@ -96,7 +96,7 @@ export function appPage(ctx) {
       clear(ctas).append(
         h('a', { class: 'btn primary', href: app.urls[0].url, target: '_blank', rel: 'noopener noreferrer' }, icon('external', 16), h('span', { class: 'lab' }, `Open ${app.urls.length > 1 ? app.urls[0].label : 'site'}`)),
         ...(app.hosted ? [ctx.me?.admin !== false && actionBtn({ ic: 'x', label: 'Stop watching', cls: 'danger', onClick: async () => {
-          if (!(await confirmDialog({ title: `Stop watching ${app.name}?`, body: 'It is removed from DevX Control. The app itself and its repo are not touched. You can add it again later.', confirm: 'Stop watching', danger: true }))) return;
+          if (!(await confirmDialog({ title: `Stop watching ${app.name}?`, body: 'It is removed from DevX Harbor. The app itself and its repo are not touched. You can add it again later.', confirm: 'Stop watching', danger: true }))) return;
           try { await api(`/apps/${id}`, { method: 'DELETE', body: { confirm: id } }); toast(`${app.name} removed`, 'ok'); await refresh(); go('/'); } catch (e) { toast(e.message, 'bad'); }
         } })].filter(Boolean) : [
         ...lifecycleButtons(app, async () => { await refresh(); await loadDetail(); }, { sm: false, labels: true }),
@@ -148,7 +148,7 @@ export function appPage(ctx) {
       clear(containers).append(h('div', { class: 'tbl' }, h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, 'Container'), h('th', {}, 'State'), h('th', { class: 'r' }, 'CPU'), h('th', { class: 'r' }, 'Memory'), h('th', { class: 'r' }, 'Net I/O'), h('th', { class: 'r' }, 'Restarts'), h('th', {}, ''))),
         h('tbody', {}, app.containers.map((c) => h('tr', {},
-          h('td', {}, h('b', { class: 'mono' }, c.name), h('div', { class: 'muted small' }, `${c.role} · up ${c.state === 'running' && c.started ? fmt.dur(Date.now() - Date.parse(c.started)) : '-'}`)),
+          h('td', {}, h('b', { class: 'mono' }, c.name), h('div', { class: 'muted small' }, `${c.role}, up ${c.state === 'running' && c.started ? fmt.dur(Date.now() - Date.parse(c.started)) : '-'}`)),
           h('td', {}, h('span', { class: 'pod', dataset: { s: c.state } }, h('i'), c.state)),
           h('td', { class: 'r mono' }, c.stats ? fmt.pct(c.stats.cpu) : '-'),
           h('td', { class: 'r mono' }, c.stats ? fmt.bytes(c.stats.mem) : '-'),
@@ -161,7 +161,7 @@ export function appPage(ctx) {
     const commits = () => {
       const u = detail.update; const list = u?.recent || [];
       if (!list.length) return emptyState('No commits to show', u?.error || 'Add a GitHub repo to this app to see its commits.');
-      return h('div', { class: 'tbl' }, h('table', {}, h('tbody', {}, list.map((c) => h('tr', {}, h('td', { class: 'mono small' }, c.hash), h('td', {}, c.subject, h('div', { class: 'muted small' }, `${c.author} · ${fmt.ago(Date.parse(c.when))}`)))))));
+      return h('div', { class: 'tbl' }, h('table', {}, h('tbody', {}, list.map((c) => h('tr', {}, h('td', { class: 'mono small' }, c.hash), h('td', {}, c.subject, h('div', { class: 'muted small' }, `${c.author}, ${fmt.ago(Date.parse(c.when))}`)))))));
     };
     paintLists(); loadHist();
     const iv = setInterval(loadHist, 15000); cleanup.push(() => clearInterval(iv));
@@ -232,7 +232,7 @@ export function appPage(ctx) {
         if (!list.length) { box.append(emptyState(can ? 'No backups yet' : 'No backups', can ? 'Nightly backups run at 03:00 server time. Use Back up now for an extra one.' : 'This app has no server-side data to back up.')); return; }
         let dir = ''; try { dir = (await api('/backups?limit=1')).dir || ''; } catch { /* optional */ }
         box.append(h('div', { class: 'tbl' }, h('table', {}, h('tbody', {}, list.map((b) => h('tr', {},
-          h('td', {}, h('b', { class: 'mono small' }, b.name), h('div', { class: 'muted small' }, `${fmt.ago(b.t)} · ${fmt.bytes(b.size)}`)),
+          h('td', {}, h('b', { class: 'mono small' }, b.name), h('div', { class: 'muted small' }, `${fmt.ago(b.t)}, ${fmt.bytes(b.size)}`)),
           h('td', {}, h('div', { class: 'row', style: { justifyContent: 'flex-end' } },
             h('a', { class: 'btn sm icon ghost', href: `/api/v1/backups/${b.name}`, download: b.name, title: 'Download', 'aria-label': `Download ${b.name}` }, icon('download', 16)),
             h('button', { class: 'btn sm icon ghost', title: 'Copy restore command', 'aria-label': 'Copy restore command', onclick: () => copy(restoreCmd(b, dir), 'Restore command copied') }, icon('refresh', 16)),
@@ -311,9 +311,9 @@ export function appPage(ctx) {
     const github = panel('GitHub', h('div', {},
       u?.checkout ? h('dl', { class: 'kv' },
         h('dt', {}, 'Status'), h('dd', {}, u.behind ? h('span', { class: 'chip warn' }, `${u.behind} new commit${u.behind > 1 ? 's' : ''} to pull`) : h('span', { class: 'chip ok' }, 'Up to date')),
-        u.remote && [h('dt', {}, 'Latest on GitHub'), h('dd', {}, h('span', { class: 'mono' }, u.remote.hash), ' ', u.remote.subject, h('span', { class: 'muted small' }, ` · ${fmt.ago(Date.parse(u.remote.when))}`))],
+        u.remote && [h('dt', {}, 'Latest on GitHub'), h('dd', {}, h('span', { class: 'mono' }, u.remote.hash), ' ', u.remote.subject, h('span', { class: 'muted small' }, `, ${fmt.ago(Date.parse(u.remote.when))}`))],
         h('dt', {}, 'Checked'), h('dd', {}, fmt.ago(u.checkedAt))) : emptyState('Not checked yet', 'GitHub is checked every few minutes. Press Check now.'),
-      u?.pending?.length > 0 && h('div', { class: 'pend-list' }, u.pending.map((c) => h('div', { class: 'commit' }, h('span', { class: 'mono' }, c.hash), h('span', {}, c.subject), h('span', { class: 'muted small' }, `${c.author} · ${fmt.ago(Date.parse(c.when))}`)))),
+      u?.pending?.length > 0 && h('div', { class: 'pend-list' }, u.pending.map((c) => h('div', { class: 'commit' }, h('span', { class: 'mono' }, c.hash), h('span', {}, c.subject), h('span', { class: 'muted small' }, `${c.author}, ${fmt.ago(Date.parse(c.when))}`)))),
       h('div', { class: 'upd-foot', style: { padding: '12px 14px 14px' } },
         h('label', { class: 'switch', for: 'ap-app' }, sw, h('span', { class: 'sw' }), h('span', {}, 'Auto-pull'), h('small', { class: 'muted' }, ' off by default')), h('span', { class: 'grow' }),
         actionBtn({ ic: 'refresh', label: 'Check now', onClick: async () => { await api(`/apps/${id}/git/check`, { method: 'POST' }); await loadDetail(); clear(body).append(deploy().el); } }),
@@ -375,7 +375,7 @@ export function appPage(ctx) {
           h('dt', {}, 'App answers at'), h('dd', { class: 'mono' }, d.answers ? `${d.answers.container}:${d.answers.port}` : 'nothing found')),
         d.routes?.length ? h('div', { class: 'stack', style: { gap: '6px' } }, d.routes.map((r) => h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
           h('span', { class: `chip ${r.problems.length ? 'warn' : 'ok'}` }, r.problems.length ? 'fix' : 'ok'),
-          h('span', { class: 'mono' }, r.host), h('span', { class: 'muted small' }, `${r.label || r.container} → ${r.caddy.upstream || 'no Caddy route'}`)))) : null,
+          h('span', { class: 'mono' }, r.host), h('span', { class: 'muted small' }, `${r.label || r.container} to ${r.caddy.upstream || 'no Caddy route'}`)))) : null,
         d.problems.length ? h('div', { class: 'banner warn', style: { display: 'block' } }, h('b', {}, 'Why you may see a 502'), h('ul', { style: { margin: '6px 0 0 18px' } }, d.problems.map((p) => h('li', {}, p)))) : h('div', { class: 'banner ok' }, h('span', {}, 'The route looks healthy.')));
     }
     check();
@@ -385,7 +385,7 @@ export function appPage(ctx) {
       const conf = h('input', { class: 'field mono', placeholder: `type ${id} to confirm`, 'aria-label': 'Confirm app id', autocomplete: 'off' });
       const row = (k, t1, note) => h('label', { class: 'row', style: { gap: '8px', alignItems: 'flex-start' }, for: `del-${k}` }, opts[k], h('span', {}, t1, h('span', { class: 'muted small' }, ` ${note}`)));
       delBox.append(panel('Delete this app', h('div', { class: 'pad-form stack' },
-        h('p', { class: 'muted small' }, 'Stops and removes the containers and image, removes the Caddy route, and takes it out of DevX Control. Your GitHub repo is never touched.'),
+        h('p', { class: 'muted small' }, 'Stops and removes the containers and image, removes the Caddy route, and takes it out of DevX Harbor. Your GitHub repo is never touched.'),
         row('dns', 'Remove its DNS record', '(only if it still points at this server)'), row('folder', 'Delete the app folder on the server', ''), row('data', 'Also delete its data', '(database, volumes and uploads: cannot be undone)'),
         conf, h('div', { class: 'row' }, actionBtn({ ic: 'trash', label: 'Delete app', cls: 'danger', onClick: async () => {
           if (conf.value.trim() !== id) { toast(`Type ${id} to confirm`, 'bad'); return; }

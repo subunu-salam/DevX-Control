@@ -29,6 +29,19 @@ export function append(el, kids) {
   return el;
 }
 export const clear = (el) => { while (el.firstChild) el.firstChild.remove(); return el; };
+/** The DevX Harbor mark: a ship's wheel. */
+// The DevX Harbor mark: a boat under sail, cut from three flat planes of DevX green. Reads at 16px.
+export const flagMark = () => h('svg', { class: 'flag-mark', viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': 'true' },
+  h('path', { d: 'M12.6 2.2 L20.4 15.6 H12.6 Z', fill: '#10b981' }),
+  h('path', { d: 'M11 6.4 V15.6 H5.2 Z', fill: '#6ee7b7' }),
+  h('path', { d: 'M3 17.6 H21 L18.2 21.6 H5.8 Z', fill: '#10b981' }));
+// The DevX Technologies logo: the chevron takes the text colour (white on dark, ink on light), the arrow stays DevX green.
+export function dxLogo() {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 131 120'); s.setAttribute('class', 'dx-logo'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<path d="M0 36 H29 L57 78 L29 120 H0 L28 78 Z" fill="currentColor"/><path d="M37 36 H65 L79 56 L101 23 L92 15 L131 0 V42 L123 35 L78 96 Z" fill="#46b37d"/><path d="M35 120 L60 83 L74 103 L62 120 Z M83 103 L97 83 L122 120 H91 Z" fill="#169347"/>';
+  return s;
+}
 export const $ = (sel, root = document) => root.querySelector(sel);
 
 /* ---------------- icons (24px grid, 1.5 stroke to match regular-weight text) ---------------- */
@@ -43,9 +56,11 @@ const P = {
   key: 'M14.5 9.5a4.5 4.5 0 1 1-1.2-3.1L21 14v3h-3v-2h-2v-2h-2M8.5 9.5h.01',
   rocket: 'M5 15c-1.5 1.2-2 4-2 6 2 0 4.8-.5 6-2M9 15l-3-3c1-4 4-8 13-9 0 9-5 12-9 13l-1-1ZM14.5 9.5h.01',
   play: 'M7 4.5v15l12-7.5z',
+  send: 'M21 3 10 14M21 3l-7 18-4-7-7-4z',
   stop: 'M6 6h12v12H6z',
   restart: 'M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5',
   external: 'M14 4h6v6M20 4l-9 9M18 14v5H5V6h5',
+  volume: 'M4 9.5v5h3.5L12 18V6L7.5 9.5H4ZM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11',
   search: 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14ZM20 20l-4-4',
   mic: 'M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8',
   sun: 'M12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5',
@@ -153,7 +168,10 @@ function trap(root, onEsc) {
 export function modal(content, { onClose } = {}) {
   lastFocus = document.activeElement;
   const scrim = h('div', { class: 'scrim' });
-  const close = (v) => { scrim.remove(); lastFocus?.focus?.(); onClose?.(v); };
+  // a dialog that redraws itself can drop the focus to the page; Escape still closes the one on top
+  const esc = (e) => { if (e.key === 'Escape' && !scrim.contains(document.activeElement) && [...document.querySelectorAll('.scrim')].at(-1) === scrim) { e.preventDefault(); close(); } };
+  document.addEventListener('keydown', esc);
+  const close = (v) => { document.removeEventListener('keydown', esc); scrim.remove(); lastFocus?.focus?.(); onClose?.(v); };
   scrim.addEventListener('mousedown', (e) => { if (e.target === scrim) close(); });
   scrim.append(content);
   document.body.append(scrim);

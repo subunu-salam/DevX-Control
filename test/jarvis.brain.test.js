@@ -19,7 +19,7 @@ function harness(script) {
   const confirm = makeConfirm({ ttlMs: 1000 });
   const tools = makeJarvisTools({ registry, monitor, ops, autopilot, confirm, seen: () => true });
   const rateLimit = makeRateLimit({ now: () => 1000 });
-  const knowledge = buildIndex([{ id: 'd1', source: 'README', title: 'DevX', text: 'DevX Control manages Docker apps behind Caddy.' }]);
+  const knowledge = buildIndex([{ id: 'd1', source: 'README', title: 'DevX', text: 'DevX Fleet manages Docker apps behind Caddy.' }]);
   const brain = makeBrain({ llm: fakeLlm(script), tools, knowledge, rateLimit });
   return { brain, executed, confirm, rateLimit };
 }

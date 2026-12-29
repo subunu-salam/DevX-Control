@@ -6,15 +6,15 @@ export function mountAssistant() {
   const timers = new Set();
   const streams = new Set();
   let closed = true, busy = false, voice = false;
-  const fab = h('button', { class: 'dc-ai-fab', type: 'button', 'aria-label': 'Open DevX AI assistant', title: 'DevX AI' }, h('span', { class: 'dc-ai-orbit', 'aria-hidden': 'true' }, '✦'));
+  const fab = h('button', { class: 'dc-ai-fab', type: 'button', 'aria-label': 'Open DevX AI assistant', title: 'DevX AI' }, h('span', { class: 'dc-ai-orbit', 'aria-hidden': 'true' }, icon('sparkle', 18)));
   const overlay = h('div', { class: 'dc-ai-overlay', hidden: '' });
   const panel = h('section', { class: 'dc-ai-panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dc-ai-title' });
-  const head = h('header', { class: 'dc-ai-head' }, h('div', { class: 'dc-ai-brand' }, h('span', { class: 'dc-ai-mark', 'aria-hidden': 'true' }, '✦'), h('div', {}, h('strong', { id: 'dc-ai-title' }, 'DevX AI'), h('small', {}, 'Answers from your live fleet'))));
+  const head = h('header', { class: 'dc-ai-head' }, h('div', { class: 'dc-ai-brand' }, h('span', { class: 'dc-ai-mark', 'aria-hidden': 'true' }, icon('sparkle', 16)), h('div', {}, h('strong', { id: 'dc-ai-title' }, 'DevX AI'), h('small', {}, 'Answers from your live fleet'))));
   const voiceReplyBtn = h('button', { class: 'dc-ai-iconbtn', type: 'button', 'aria-label': 'Enable voice replies', title: 'Read replies aloud' }, '◖))');
   const close = h('button', { class: 'dc-ai-iconbtn', type: 'button', 'aria-label': 'Close assistant', title: 'Close' }, icon('x', 18));
   head.append(h('div', { class: 'dc-ai-head-actions' }, voiceReplyBtn, close));
   const messages = h('div', { class: 'dc-ai-messages', 'aria-live': 'polite', 'aria-relevant': 'additions text' });
-  const welcome = h('div', { class: 'dc-ai-welcome' }, h('span', { class: 'dc-ai-eyebrow' }, 'FLEET AWARE · SKILL AUGMENTED'), h('h2', {}, 'What can I help you build?'), h('p', {}, 'Ask about your apps, fleet health, design, code or deployment workflow. I can see the current screen and recent activity.'));
+  const welcome = h('div', { class: 'dc-ai-welcome' }, h('span', { class: 'dc-ai-eyebrow' }, 'Knows your fleet'), h('h2', {}, 'What can I help you build?'), h('p', {}, 'Ask about your apps, fleet health, design, code or deployment workflow. I can see the current screen and recent activity.'));
   messages.append(welcome);
   const input = h('textarea', { class: 'dc-ai-input', rows: '1', maxlength: '6000', placeholder: 'Message DevX AI…', 'aria-label': 'Message DevX AI' });
   const resizeComposer = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 130)}px`; };
@@ -72,7 +72,7 @@ export function mountAssistant() {
     if (data.length < 2) { bubble('assistant', 'There is not an earlier saved deployment for this app yet. Successful redeploys are now being recorded for rollback.'); return true; }
     const target = data[1];
     const started = await api(`/apps/${appId}/rollback`, { method: 'POST', body: { deploymentId: target.id } });
-    const row = bubble('assistant', `Rolling ${target.label} back into service. DevX Control is backing up the current source and local database first.`);
+    const row = bubble('assistant', `Rolling ${target.label} back into service. DevX Harbor is backing up the current source and local database first.`);
     const sub = stream(`/jobs/${started.job}/stream`, {
       done: async ({ code }) => {
         sub.close(); streams.delete(sub);
@@ -81,7 +81,7 @@ export function mountAssistant() {
           const out = row.querySelector('.dc-ai-bubble');
           if (code === 0 && app.status === 'healthy') { out.textContent = `Done. ${app.name} is back on the previous saved deployment and passed its health check. Open:`; if (app.checks?.[0]?.url) out.append(document.createTextNode(' '), h('a', { href: app.checks[0].url, target: '_blank', rel: 'noopener noreferrer' }, app.checks[0].url)); }
           else out.textContent = `The rollback did not finish with a healthy app (status: ${app.status || 'unknown'}). Check the app logs and the rollback job before trying again.`;
-        } catch { row.querySelector('.dc-ai-bubble').textContent = `Rollback finished with exit ${code}; check the app health in DevX Control.`; }
+        } catch { row.querySelector('.dc-ai-bubble').textContent = `Rollback finished with exit ${code}; check the app health in DevX Harbor.`; }
       },
       error: () => {},
     });

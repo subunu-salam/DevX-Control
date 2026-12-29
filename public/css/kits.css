@@ -1,12 +1,12 @@
 /* UI kits: gallery tiles and the preview window. */
 .kt-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 .kt-panel { display: grid; gap: 12px; padding: 18px 20px; align-content: start; }
-.kt-card { display: grid; text-align: left; padding: 0; border: 2px solid transparent; border-radius: 16px; overflow: hidden; background: var(--surface-solid, #14102a); color: var(--text, #f1eeff); color-scheme: dark; cursor: pointer; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
-.kt-card:hover, .kt-card:focus-visible { transform: translateY(-3px); border-color: var(--accent, #9b7bff); box-shadow: 0 14px 34px rgba(0,0,0,.35); }
+.kt-card { display: grid; text-align: left; padding: 0; border: 2px solid transparent; border-radius: 16px; overflow: hidden; background: var(--surface-solid, #10292a); color: var(--text, #eefeff); color-scheme: dark; cursor: pointer; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.kt-card:hover, .kt-card:focus-visible { transform: translateY(-3px); border-color: var(--accent, #7bf6ff); box-shadow: 0 14px 34px rgba(0,0,0,.35); }
 .kt-card.on { border-color: #2ee59d; }
 .kt-box { height: 190px; overflow: hidden; background: #fff; position: relative; }
 .kt-box iframe { border: 0; width: 200%; height: 380px; transform: scale(.5); transform-origin: 0 0; pointer-events: none; }
-.kt-cap { display: grid; gap: 4px; padding: 10px 12px 12px; background: var(--surface-solid, #14102a); }
+.kt-cap { display: grid; gap: 4px; padding: 10px 12px 12px; background: var(--surface-solid, #10292a); }
 .kt-cap b { font-size: 14px; }
 .kt-dots { display: flex; gap: 4px; }
 .kt-dots i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(128,128,128,.4); }
@@ -19,5 +19,5 @@
 .kt-tabs { display: flex; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .kt-card, .kt-frame { transition: none; } .kt-card:hover { transform: none; } }
 @media (max-width: 720px) { .kt-stage { height: 52vh; } .kt-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } .kt-box { height: 150px; } }
-.kt-actions { position: sticky; bottom: -1px; gap: 8px; padding: 12px 0 4px; background: linear-gradient(to top, var(--surface-solid, #14102a) 70%, transparent); }
+.kt-actions { position: sticky; bottom: -1px; gap: 8px; padding: 12px 0 4px; background: linear-gradient(to top, var(--surface-solid, #10292a) 70%, transparent); }
 .kt-build { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }

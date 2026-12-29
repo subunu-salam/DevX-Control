@@ -1,4 +1,4 @@
-// DevX Control - fleet console for the DevX VPS. API is versioned under /api/v1 and documented in openapi.yaml.
+// DevX Harbor - fleet console for the DevX VPS. API is versioned under /api/v1 and documented in openapi.yaml.
 import './lib/loadenv.js';
 import express from './lib/mini.js';
 import os from 'node:os';
@@ -11,6 +11,12 @@ import { loadRegistry, readEnv, writeEnv, maskValue } from './lib/registry.js';
 import { makeAuth } from './lib/auth.js';
 import { makeUsers, MIN_PASSWORD } from './lib/users.js';
 import { Monitor } from './lib/monitor.js';
+import { makeHarbor } from './lib/harbor.js';
+import { makeHarbormaster } from './lib/harbormaster.js';
+import { makeLogbook } from './lib/logbook.js';
+import { makeTeamChat } from './lib/teamchat.js';
+import { ackHtml } from './lib/harborpages.js';
+import { statusHtml, reportHtml } from './lib/harborpages.js';
 import { makeOps } from './lib/ops.js';
 import { createJob, getJob, runningJob } from './lib/jobs.js';
 import { problem, notFound, badRequest, conflict } from './lib/problem.js';
@@ -19,6 +25,9 @@ import { makeVault } from './lib/vault.js';
 import { makeSettings } from './lib/settings.js';
 import { makeGit, worktreeChanges } from './lib/gitx.js';
 import { makeIntegrations } from './lib/integrations.js';
+import { transcribe, canHear } from './lib/hear.js';
+import { PLAYBOOK } from './lib/playbook.js';
+import { packPage } from './lib/assets.js';
 import { makeGithub } from './lib/github.js';
 import { makePublicGit } from './lib/gitpublic.js';
 import { cleanHosted, hostedAllows, hostedReason } from './lib/hosted.js';
@@ -71,11 +80,13 @@ const registry = loadRegistry(env.APPS_JSON || path.join(here, 'apps.json'), APP
 if (env.SERVER_IP) registry.serverIp = env.SERVER_IP;
 
 /* ---------------------------- alerts ---------------------------- */
+let harbor = null; let tc = null; // set below; alerts go through DevX Harbor's channels (saved in the app or set on the host)
 async function notify(text) {
+  if (harbor) return harbor.send(text, { telegram: !(tc?.linked() && /^(ALERT|RECOVERED)/.test(text)) }); // the team group gets its own war-room thread instead
   const jobs = [];
   if (env.ALERT_WEBHOOK) jobs.push(fetch(env.ALERT_WEBHOOK, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, content: text }), signal: AbortSignal.timeout(8000) }));
   if (env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT)
-    jobs.push(fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `DevX Control: ${text}` }), signal: AbortSignal.timeout(8000) }));
+    jobs.push(fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `DevX Harbor: ${text}` }), signal: AbortSignal.timeout(8000) }));
   await Promise.allSettled(jobs);
 }
 
@@ -108,6 +119,16 @@ const llm = makeLlm({ integrations });
 const localAgent = makeLocalAgent({ llm, ops, monitor });
 const releases = makeReleaseNotes({ registry, llm, dataDir: DATA_DIR, audit: (id, msg, level = 'info') => monitor.event('release', id, msg, level) });
 const autopilot = makeAutopilot({ registry, github, llm, ops, monitor, dataDir: DATA_DIR, appsDir: APPS_DIR, audit: (id, msg, level = 'info') => monitor.event('autopilot', id, msg, level), createJob, runningJob, remoteUrl: (repo) => `${env.GIT_REMOTE_BASE || 'https://github.com'}/${repo}.git` });
+harbor = makeHarbor({ dataDir: DATA_DIR, key: env.VAULT_KEY || secret, publicGit, monitor, registry, autopilot, gitx, notify });
+monitor.explain = (inc) => harbor.explain(inc);
+const hm = makeHarbormaster({ dataDir: DATA_DIR, key: env.VAULT_KEY || secret, monitor, registry, base: () => env.PUBLIC_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '') });
+tc = makeTeamChat({ dataDir: DATA_DIR, harbor, hm, monitor, registry, autopilot, llm, base: () => env.PUBLIC_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '') });
+const logbook = makeLogbook({ dataDir: DATA_DIR, llm, monitor, registry, publicGit, harborRepo: env.HARBOR_REPO || 'subunu-salam/DevX-Control' });
+harbor.setBriefingExtra(() => logbook.digest());
+// the team group hears about an outage only once Harbormaster's second look confirms it
+monitor.onOpen = async (inc) => { await hm.onOpen(inc); if (hm.isOpen(inc.id)) await tc.onOpen(inc); };
+monitor.onClose = (inc) => Promise.allSettled([hm.onClose(inc), tc.onClose(inc)]);
+monitor.afterTick = () => Promise.allSettled([hm.sweep(), tc.sweep()]);
 const upgrades = makeUpgrades({ registry, llm, dataDir: DATA_DIR, autopilot, audit: (id, msg, level = 'info') => monitor.event('autopilot', id, msg, level) });
 const themes = themeLib.makeThemes({ dataDir: DATA_DIR });
 const lab = labLib.makeThemeLab({ dataDir: DATA_DIR, themes });
@@ -122,6 +143,12 @@ const removeApp = makeRemove({ registry, dns, ops, caddyfile: env.CADDYFILE, pro
 const seedPassword = env.INIT_PASSWORD || env.DASH_PASSWORD;
 const users = makeUsers({ dataDir: DATA_DIR, seedNames: (env.INIT_USERS || 'admin').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean), seedPassword });
 if (!users.count()) { console.error('No users yet. Set INIT_USERS and INIT_PASSWORD (or DASH_PASSWORD) for the first start.'); process.exit(1); }
+// Team accounts from a secret setting, TEAM_USERS="subunu:<password>,priyanshi:<password>". Each is created once, as an admin;
+// after that the person owns their password (changing it in Account sticks, because an existing account is never touched).
+for (const pair of String(env.TEAM_USERS || '').split(',')) {
+  const [n, ...rest] = pair.split(':'); const name = String(n || '').trim().toLowerCase(); const pw = rest.join(':').trim();
+  if (/^[a-z][a-z0-9._-]{1,31}$/.test(name) && pw.length >= 12 && !users.get(name)) { try { users.create({ name, role: 'admin' }); users.setPassword(name, pw); } catch (e) { console.error(`Could not add ${name}:`, e.message); } }
+}
 if (!DEMO && seedPassword && seedPassword.length < MIN_PASSWORD) console.warn(`Initial password is shorter than ${MIN_PASSWORD} characters.`);
 const auth = makeAuth({ secret });
 const orbit = makeOrbit({ registry, settings, monitor, dbx, autopilot, llm, releases, ops, audit: (type, id, msg, level) => monitor.event(type, id, msg, level), dataDir: DATA_DIR, demo: DEMO });
@@ -137,7 +164,7 @@ app.use((req, res, next) => {
   res.set({
     'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'Cross-Origin-Opener-Policy': 'same-origin',
+    'Permissions-Policy': 'camera=(), microphone=(self), geolocation=()', 'Cross-Origin-Opener-Policy': 'same-origin',
   });
   if (req.secure) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   next();
@@ -187,10 +214,49 @@ const previewHandler = async (req, res, next) => {
 };
 app.use(previewHandler);
 
-app.use(express.json({ limit: '256kb' }));
+// recorded voice messages are larger than ordinary requests
+const jsonSmall = express.json({ limit: '256kb' }), jsonVoice = express.json({ limit: '3500kb' });
+app.use((req, res, next) => (req.path === '/api/voice/hear' ? jsonVoice : jsonSmall)(req, res, next));
 app.use((req, res, next) => { if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store'); next(); });
 
 app.get('/healthz', (req, res) => res.json({ ok: true, lastTick: monitor.lastTick }));
+
+/* ---- DevX Harbor: public client status pages and scheduled jobs (no sign-in) ---- */
+app.get('/status/:slug', (req, res) => {
+  const d = /^[a-z0-9-]{3,48}$/.test(req.params.slug) ? harbor.publicStatus(req.params.slug) : null;
+  res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex');
+  if (!d) return res.status(404).type('text/html').send(statusHtml(null));
+  res.type('text/html').send(statusHtml(d));
+});
+/** Vercel Cron (Authorization: Bearer CRON_SECRET) or an uptime pinger with the same header. */
+const cronOk = (req) => !!env.CRON_SECRET && (req.headers.authorization === `Bearer ${env.CRON_SECRET}` || req.query.key === env.CRON_SECRET);
+// The outside watch (GitHub Actions in a public repo) calls this every few minutes. It needs no secret because all it can do
+// is make Harbor check its projects, at most once a minute; it says only whether Harbor is alive and how many projects are down.
+let lastPing = 0;
+app.get('/cron/ping', async (req, res) => {
+  const fresh = Date.now() - lastPing > 60000;
+  if (fresh) { lastPing = Date.now(); await monitor.tick({ wait: true }); hm.beat('github-actions', req); await Promise.allSettled([...monitor.pending]); }
+  res.json({ ok: true, checked: fresh, down: registry.apps.filter((a) => ['down', 'crashing'].includes(monitor.status[a.id])).length });
+});
+app.get('/cron/check', async (req, res) => {
+  if (!cronOk(req)) return res.status(401).json({ error: 'Not allowed' });
+  await monitor.tick({ wait: true }); hm.beat(String(req.query.from || 'outside pinger').slice(0, 40), req); await Promise.allSettled([...monitor.pending]);
+  res.json({ ok: true, down: registry.apps.filter((a) => ['down', 'crashing'].includes(monitor.status[a.id])).map((a) => a.id) });
+});
+/** The link in a Harbormaster WhatsApp alert: no sign-in, the signature proves who it was sent to. */
+app.get('/ack/:inc/:cid/:sig', async (req, res) => {
+  const r = await hm.ack(req.params.inc, req.params.cid, req.params.sig);
+  res.status(r.ok ? 200 : 404).set('Cache-Control', 'no-store').type('text/html').send(ackHtml(r));
+});
+/** Telegram delivers the team group's messages and button presses here; the secret header proves it is Telegram. */
+app.post('/tg/hook', async (req, res) => {
+  try { const r = await tc.handle(req.body || {}, req.headers['x-telegram-bot-api-secret-token']); res.status(r.status || 200).json({ ok: r.ok }); } catch (e) { console.error('team chat:', e.message); res.json({ ok: false }); }
+});
+app.get('/cron/daily', async (req, res) => {
+  if (!cronOk(req)) return res.status(401).json({ error: 'Not allowed' });
+  await monitor.tick(); await Promise.allSettled([...monitor.pending]); await monitor.checkCerts().catch(() => {});
+  res.json(await harbor.sendBriefing());
+});
 
 const api = express.Router();
 const assistantApprovals = new Map();
@@ -240,10 +306,10 @@ api.use(auth.middleware);
 /* ---- who may touch what ----
    admin: everything. member: only the projects they were given; read-only unless "operate"; never the server, connections,
    vault, onboarding, database contents or user management. Enforced here, so the UI hiding things is only a courtesy. */
-const MEMBER_BLOCKED = [/^\/(hosted|connections|setup|github|dns|host|onboard|users|credentials|creator|mongo)(\/|$)/, /^\/autopilot\/(config|floors)/, /^\/updates\/check$/, /^\/apps\/[^/]+\/(db|credentials|secrets|route|mongo|repo\.zip)(\/|$)/, /^\/reviews\/[^/]+\/(approve|reject|changes)$/];
+const MEMBER_BLOCKED = [/^\/harbor\/(channels|pages|report|settings-check|briefing\/send|master|teamchat)(\/|$)/, /^\/(hosted|connections|setup|github|dns|host|onboard|users|credentials|creator|mongo)(\/|$)/, /^\/autopilot\/(config|floors)/, /^\/updates\/check$/, /^\/apps\/[^/]+\/(db|credentials|secrets|route|mongo|repo\.zip)(\/|$)/, /^\/reviews\/[^/]+\/(approve|reject|changes)$/];
 const MEMBER_ACTIONS = [/^\/apps\/[^/]+\/(start|stop|restart|redeploy|rollback|backup|git\/check|settings)$/, /^\/containers\/[^/]+\/(start|stop|restart)$/, /^\/autopilot\/(scan|advise|tasks)$/, /^\/autopilot\/findings\/[^/]+\/fix$/];
 // POSTs that only compute something (no change to any app or setting), so read-only members may use them too
-const READ_POSTS = [/^\/ledger\/run$/, /^\/design\/component$/, /^\/apps\/[^/]+\/(view-token|design\/code)$/];
+const READ_POSTS = [/^\/(voice|memory)(\/|$)/, /^\/ledger\/run$/, /^\/design\/component$/, /^\/apps\/[^/]+\/(view-token|design\/code)$/];
 const allowSet = (u) => (u.role === 'admin' ? null : new Set(u.apps));
 const seen = (req, appId) => !req.allow || (appId != null && req.allow.has(appId));
 api.use((req, res, next) => {
@@ -278,6 +344,25 @@ api.use((req, res, next) => {
   return problem(res, 409, 'hosted-elsewhere', 'Runs somewhere else', hostedReason(a));
 });
 
+/* ---- Harbormaster voice assistant and the team's memory ---- */
+api.get('/voice/hello', wrap(async (req, res) => res.json(await logbook.hello(me(req), { mark: req.query.mark !== '0' }))));
+api.post('/voice/talk', wrap(async (req, res) => { const text = String(req.body?.text || '').slice(0, 1000); if (!text.trim()) return badRequest(res, 'Say something to Harbormaster.'); res.json(await logbook.talk(me(req), text)); }));
+api.get('/voice/upcoming', (req, res) => res.json({ now: Date.now(), items: logbook.upcoming(me(req)) }));
+api.post('/voice/ring', (req, res) => { const r = logbook.ring(me(req), String(req.body?.id || ''), req.body?.kind === 'debrief' ? 'debrief' : 'start'); if (!r) return notFound(res, 'Reminder'); res.json(r); });
+api.get('/voice/playbook', (req, res) => res.json({ rules: PLAYBOOK }));
+api.get('/voice/ears', (req, res) => res.json({ server: canHear([integrations.llm(), integrations.llmFallback?.()]) }));
+api.post('/voice/hear', wrap(async (req, res) => {
+  const audio = String(req.body?.audio || ''); const mime = /^audio\/[a-z0-9.+-]+$/i.test(req.body?.mime || '') ? req.body.mime : 'audio/wav';
+  if (audio.length < 200) return badRequest(res, 'The recording was empty.');
+  try { res.json({ text: await transcribe([integrations.llm(), integrations.llmFallback?.()], { audio, mime }) }); }
+  catch (e) { problem(res, e.status || 502, e.code || 'hearing-failed', 'Could not hear that', e.message); }
+}));
+api.get('/memory', (req, res) => res.json(logbook.view(me(req))));
+api.put('/memory/profile', (req, res) => { const who = req.user.role === 'admin' && req.body?.user ? String(req.body.user) : me(req); if (!users.get(who)) return notFound(res, 'Person'); res.json(logbook.setProfile(who, { display: req.body?.display, git: req.body?.git })); });
+api.post('/memory/meeting/end', (req, res) => { logbook.endMeeting(); res.status(204).end(); });
+api.post('/memory/:kind', (req, res) => { try { res.status(201).json(logbook.add(me(req), req.params.kind, req.body || {})); } catch (e) { badRequest(res, e.message); } });
+api.delete('/memory/:kind/:id', (req, res) => { try { logbook.remove(req.params.kind, req.params.id); res.status(204).end(); } catch (e) { notFound(res, 'Memory'); } });
+
 /* ---- account ---- */
 const me = (req) => req.session.u;
 api.post('/assistant/chat', wrap(async (req, res) => {
@@ -294,7 +379,7 @@ api.post('/assistant/chat', wrap(async (req, res) => {
   const request = messages.at(-1).content;
   const asksEdit = /\b(add|create|change|update|fix|edit|implement|build|redesign|remove|improve|design|make|rewrite|refactor)\b/i.test(request);
   const canApproveEdit = asksEdit && req.user.role === 'admin' && !!targetApp && targetApp.id !== 'devx-control' && (!targetApp.repo || github.canWrite());
-  const context = { role: 'system', content: `Live DevX Control context snapshot (read-only, may be stale by the time you answer):\nSigned-in user: ${req.user.name} (${req.user.role}). Current screen: ${page}. Selected app: ${targetApp ? JSON.stringify({ id: targetApp.id, name: targetApp.name, stack: targetApp.stack, repo: targetApp.repo, url: targetApp.urls[0]?.url, database: targetApp.db?.type || 'none' }) : 'none'}.\nVisible apps and health: ${JSON.stringify(apps)}\nRecent visible activity: ${JSON.stringify(events)}\nYou are the implementation assistant for the selected application. For read-only questions, answer directly. For a requested app change, never say that you cannot make edits: explain a concrete scope, affected app, backup, validation, deployment and rollback in your reply, then ask for one explicit approval. The UI will show an “Approve & implement” control only when an admin is on an eligible app. No changes happen until that control is pressed. After approval, GitHub-linked apps use Autopilot; local apps without a GitHub repo use an isolated source copy and deploy only after the build and health check pass. Both flows back up source and local databases first, preserve the existing Caddy route, and treat this as the only approval. If checks fail, the candidate is not left live. For an app outside the admin's scope or a request to edit DevX Control itself, state that limitation and do not promise an approval control. Never claim changes before they are complete; never edit DevX Control through this assistant.` };
+  const context = { role: 'system', content: `Live DevX Harbor context snapshot (read-only, may be stale by the time you answer):\nSigned-in user: ${req.user.name} (${req.user.role}). Current screen: ${page}. Selected app: ${targetApp ? JSON.stringify({ id: targetApp.id, name: targetApp.name, stack: targetApp.stack, repo: targetApp.repo, url: targetApp.urls[0]?.url, database: targetApp.db?.type || 'none' }) : 'none'}.\nVisible apps and health: ${JSON.stringify(apps)}\nRecent visible activity: ${JSON.stringify(events)}\nYou are the implementation assistant for the selected application. For read-only questions, answer directly. For a requested app change, never say that you cannot make edits: explain a concrete scope, affected app, backup, validation, deployment and rollback in your reply, then ask for one explicit approval. The UI will show an “Approve & implement” control only when an admin is on an eligible app. No changes happen until that control is pressed. After approval, GitHub-linked apps use Autopilot; local apps without a GitHub repo use an isolated source copy and deploy only after the build and health check pass. Both flows back up source and local databases first, preserve the existing Caddy route, and treat this as the only approval. If checks fail, the candidate is not left live. For an app outside the admin's scope or a request to edit DevX Harbor itself, state that limitation and do not promise an approval control. Never claim changes before they are complete; never edit DevX Harbor through this assistant.` };
   let answer;
   try { answer = await llm.chat([context, ...messages], { maxTokens: 1600, temperature: 0.25, timeout: 120000 }); }
   catch (e) {
@@ -391,6 +476,7 @@ api.get('/fleet', async (req, res) => {
     summary: {
       total: apps.length, healthy: count('healthy'), degraded: count('degraded') + count('crashing'), down: count('down'), stopped: count('stopped'),
       reviews: autopilot.pendingCount(req.allow),
+      incidents: monitor.incidents.filter((i) => !i.end && seen(req, i.app)).length,
       avgMs: ms.length ? Math.round(ms.reduce((s, v) => s + v, 0) / ms.length) : null,
       cpu: +apps.reduce((s, a) => s + a.cpu, 0).toFixed(1), mem: apps.reduce((s, a) => s + a.mem, 0),
       nextCertDays: days.length ? Math.min(...days) : null,
@@ -659,8 +745,8 @@ api.post('/apps/:id/look/apply', async (req, res) => {
     if (b.accent && !dna) kit = kitLib.withAccent(kit, String(b.accent));
     const css = dna ? dnaBundle.css : kitLib.buildKitCss(kit); if (css.length > 120000) return badRequest(res, 'That look is too large.');
     const explain = `Applied the ${kit.name} UI kit (${how}) to the whole project with devx-theme.css and devx-theme.js, linked last in every page.`;
-    const assets = [{ name: 'devx-theme.css', content: `/* ${kit.name}: ${kit.blurb || kit.family} - generated by DevX Control */\n${css}` }];
-    assets.push({ name: 'devx-theme.js', content: `/* ${kit.name} role detector and motion - generated by DevX Control */\n${dna ? dnaBundle.roles + '\n' + dnaBundle.js : kitLib.kitRolesJs(kit)}` });
+    const assets = [{ name: 'devx-theme.css', content: `/* ${kit.name}: ${kit.blurb || kit.family} - generated by DevX Harbor */\n${css}` }];
+    assets.push({ name: 'devx-theme.js', content: `/* ${kit.name} role detector and motion - generated by DevX Harbor */\n${dna ? dnaBundle.roles + '\n' + dnaBundle.js : kitLib.kitRolesJs(kit)}` });
     const rebuild = b.depth === 'rebuild';
     const spec = rebuild ? kitRebuildSpec(kit, css, dna ? dnaLib.dnaDescribe(dna) : '') : '';
     const run = sim(a) ? { id: 'demo-run' } : await autopilot.task(a.id, rebuild ? `Redesign the whole project in the "${kit.name}" UI kit` : `Apply the "${kit.name}" look to the whole project`, rebuild ? 'Rewrites the components so they are built like the kit, and adds the kit stylesheet and script as a safety net.' : 'Adds a stylesheet and a small script linked last in every page. No layout, text or behaviour changes.', spec, { assets, explain, report: { title: `Apply the "${kit.name}" look`, summary: explain, cause: 'You chose a new look for the project.', frontend: ['Colours, fonts, buttons, forms, tables, cards and navigation follow the new kit on every page.'], backend: ['No change.'], risk: 'low' } });
@@ -705,7 +791,7 @@ api.post('/apps/:id/design/apply', async (req, res) => {
   for (const c of comps) if (typeof c?.css !== 'string' || typeof c?.html !== 'string' || c.css.length > 60000 || c.html.length > 60000) return badRequest(res, 'A component in the request is malformed.');
   const count = code.count + comps.length; if (!count) return badRequest(res, 'There is nothing to apply yet.');
   const css = [code.css, ...comps.map((c) => c.css)].filter(Boolean).join('\n\n');
-  const det = { assets: css ? [{ name: 'devx-edits.css', content: `/* visual edits - generated by DevX Control */\n${css}\n` }] : [], replacements: comps.filter((c) => c.from && c.from.length >= 8).map((c) => ({ from: String(c.from).slice(0, 20000), to: c.html })), explain: `${count} visual change${count === 1 ? '' : 's'} applied with devx-edits.css${comps.length ? ' and section replacements' : ''}.`,
+  const det = { assets: css ? [{ name: 'devx-edits.css', content: `/* visual edits - generated by DevX Harbor */\n${css}\n` }] : [], replacements: comps.filter((c) => c.from && c.from.length >= 8).map((c) => ({ from: String(c.from).slice(0, 20000), to: c.html })), explain: `${count} visual change${count === 1 ? '' : 's'} applied with devx-edits.css${comps.length ? ' and section replacements' : ''}.`,
     report: { title: `Apply ${count} visual change${count === 1 ? '' : 's'}`, summary: 'Changes you made in the visual editor, applied exactly as previewed.', cause: 'You edited the look in the visual editor.', frontend: ['The edited elements look like they did in the preview.'], backend: ['No change.'], risk: 'low' } };
   if (code.textChanges.length) { if (!llm.configured()) { if (!det.assets.length && !det.replacements.length) return conflict(res, 'Changing text in the source needs an AI model (Connections). Style changes do not.'); det.explain += ' Text changes were left out because no AI model is connected.'; } else { det.textNote = code.textChanges.map((t) => `${t.selector}: "${t.before}" -> "${t.after}"`).join('\n'); } }
   try {
@@ -983,7 +1069,7 @@ api.post('/host/prune-images', async (req, res) => {
   res.json({ ok: r.ok, output: (r.out + r.err).slice(-600) });
 });
 api.post('/host/test-alert', async (req, res) => {
-  await notify('Test alert from DevX Control');
+  await notify('Test alert from DevX Harbor');
   res.json({ sent: !!(env.ALERT_WEBHOOK || (env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT)) });
 });
 
@@ -991,6 +1077,73 @@ api.post('/host/test-alert', async (req, res) => {
 /* ---- connections: GitHub App + AI model ---- */
 function wrap(fn) { return async (req, res) => { try { await fn(req, res); } catch (e) { const st = e.status && e.status >= 400 && e.status < 600 ? e.status : 502; problem(res, st === 401 ? 502 : st, e.code || 'failed', 'That did not work', e.message); } }; }
 
+
+/* ---- DevX Harbor ---- */
+const adminOnly = (req, res) => { if (req.allow) { problem(res, 403, 'forbidden', 'Not allowed', 'Only an admin can do that.'); return false; } return true; };
+const hwrap = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { badRequest(res, e.message); } };
+api.get('/harbor/summary', hwrap(async (req, res) => {
+  const mine = harbor.live().filter((a) => seen(req, a.id)); const rows = await Promise.all(mine.map((a) => harbor.project(a)));
+  const scored = rows.filter((r) => r.health.score != null); const open = monitor.incidents.filter((i) => !i.end && seen(req, i.app));
+  res.json({ projects: rows.length, openIncidents: open.length, limitHits: open.filter((i) => i.kind === 'plan').length, avgHealth: scored.length ? Math.round(scored.reduce((s, r) => s + r.health.score, 0) / scored.length) : null, health: Object.fromEntries(rows.map((r) => [r.id, { score: r.health.score, grade: r.health.grade }])) });
+}));
+api.get('/harbor/briefing', hwrap(async (req, res) => res.json({ ...(await harbor.briefing(req.allow)), channels: req.allow ? null : harbor.channelView() })));
+api.post('/harbor/briefing/send', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const r = await harbor.sendBriefing({ force: true }); audit('harbor', null, r.sent ? 'Sent the daily briefing' : `Briefing not sent: ${r.reason}`, r.sent ? 'ok' : 'warn'); res.json(r); }));
+api.get('/harbor/incidents', (req, res) => {
+  const name = Object.fromEntries(registry.apps.map((a) => [a.id, a.name]));
+  res.json({ incidents: monitor.incidents.filter((i) => seen(req, i.app)).slice().sort((a, b) => (!a.end - !b.end) * -1 || b.start - a.start).slice(0, 100).map((i) => ({ ...i, name: name[i.app] || i.app })) });
+});
+api.post('/harbor/incidents/:id/explain', hwrap(async (req, res) => { const i = monitor.incidents.find((x) => x.id === req.params.id && seen(req, x.app)); if (!i) return notFound(res, 'Incident'); await harbor.explain(i); res.json(i); }));
+api.get('/harbor/health', hwrap(async (req, res) => res.json({ projects: await Promise.all(harbor.live().filter((a) => seen(req, a.id)).map((a) => harbor.project(a))) })));
+api.get('/harbor/limits', hwrap(async (req, res) => res.json({ projects: await harbor.limits(req.allow) })));
+api.get('/harbor/settings-check/:id', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const a = harbor.live().find((x) => x.id === req.params.id); if (!a) return notFound(res, 'Project'); res.json(await harbor.settingsCheck(a)); }));
+api.get('/harbor/channels', (req, res) => { if (adminOnly(req, res)) res.json(harbor.channelView()); });
+api.put('/harbor/channels', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; harbor.setChannels(req.body || {}); audit('harbor', null, 'Changed briefing, alert or host settings', 'info'); res.json(harbor.channelView()); }));
+api.post('/harbor/channels/test', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const sent = await harbor.send('Test message from DevX Harbor. Alerts and the daily briefing will arrive here.'); res.json({ sent }); }));
+api.get('/harbor/pages', (req, res) => { if (adminOnly(req, res)) res.json({ pages: harbor.pages(), cron: !!env.CRON_SECRET }); });
+api.post('/harbor/pages', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const p = harbor.savePage(req.body || {}); audit('harbor', null, `Created the status page for ${p.title}`, 'ok'); res.status(201).json(p); }));
+api.put('/harbor/pages/:slug', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const p = harbor.pages().find((x) => x.slug === req.params.slug); if (!p) return notFound(res, 'Page'); res.json(harbor.savePage(req.body || {}, p)); }));
+api.delete('/harbor/pages/:slug', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; harbor.removePage(req.params.slug); audit('harbor', null, 'Removed a client status page', 'info'); res.status(204).end(); }));
+api.post('/harbor/pages/:slug/demo-login', hwrap(async (req, res) => {
+  if (!adminOnly(req, res)) return; const p = harbor.pages().find((x) => x.slug === req.params.slug); if (!p) return notFound(res, 'Page');
+  const base = `${p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20) || 'client'}-demo`; let name = base;
+  for (let n = 2; users.get(name); n++) name = `${base}${n}`;
+  const u = users.create({ name, role: 'member', apps: p.apps, access: 'view' }, new Set(registry.apps.map((a) => a.id)));
+  audit('harbor', null, `Created view-only demo login ${u.name} for ${p.title}`, 'ok'); res.status(201).json(u);
+}));
+api.get('/harbor/report/:slug', (req, res) => { if (!adminOnly(req, res)) return; const d = harbor.report(req.params.slug, String(req.query.month || '')); if (!d) return notFound(res, 'Page'); res.set('Cache-Control', 'no-store').type('text/html').send(reportHtml(d)); });
+
+/* ---- analytics: response times over 12 hours, latency spread, status mix ---- */
+api.get('/harbor/analytics', hwrap(async (req, res) => {
+  const live = harbor.live().filter((a) => seen(req, a.id)); const all = [];
+  const series = live.map((a) => {
+    const hist = monitor.hist[a.id] || []; const step = Math.max(1, Math.ceil(hist.length / 96));
+    const pts = []; for (let i = 0; i < hist.length; i += step) { const chunk = hist.slice(i, i + step); const m = chunk.map((x) => x.ms).filter((v) => v != null); pts.push([chunk[0].t, m.length ? Math.round(m.reduce((x, y) => x + y, 0) / m.length) : null, chunk.some((x) => x.s === 'd' || x.s === 'c') ? 0 : 1]); }
+    for (const x of hist) if (x.ms != null) all.push(x.ms);
+    return { id: a.id, name: a.name, status: monitor.status[a.id] || 'unknown', pts, uptime24h: monitor.uptime(a.id, 1), uptime7d: monitor.uptime(a.id, 7) };
+  });
+  const edges = [100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, Infinity]; const bins = edges.map(() => 0);
+  for (const v of all) bins[edges.findIndex((e) => v < e)]++;
+  const rows = await Promise.all(live.map((a) => harbor.project(a)));
+  const name = Object.fromEntries(registry.apps.map((a) => [a.id, a.name]));
+  res.json({ series, bins: edges.map((e, i) => ({ upTo: Number.isFinite(e) ? e : null, n: bins[i] })), samples: all.length,
+    health: rows.map((r) => ({ id: r.id, name: r.name, status: r.status, ms: r.ms, uptime24h: r.uptime24h, score: r.health.score, grade: r.health.grade, parts: r.health.parts, certDays: r.certDays ?? null })),
+    log: monitor.events.filter((e) => !e.app || seen(req, e.app)).slice(-40).reverse().map((e) => ({ t: e.t, level: e.level, msg: e.msg, app: name[e.app] || null })) });
+}));
+
+/* ---- team chat (Telegram group) ---- */
+api.get('/harbor/teamchat', (req, res) => { if (adminOnly(req, res)) res.json(tc.view()); });
+api.post('/harbor/teamchat/connect', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const v = await tc.connect(env.PUBLIC_URL || req.headers.origin); audit('harbor', null, 'Connected the Telegram team chat', 'info'); res.json(v); }));
+api.post('/harbor/teamchat/test', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; await tc.test(); res.json({ ok: true }); }));
+api.delete('/harbor/teamchat', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; await tc.unlink(); audit('harbor', null, 'Disconnected the Telegram team chat', 'warn'); res.json(tc.view()); }));
+
+/* ---- Harbormaster: on-call contacts, rules, watch log ---- */
+api.get('/harbor/master', (req, res) => { if (adminOnly(req, res)) res.json(hm.view()); });
+api.post('/harbor/master/contacts', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const c = hm.addContact(req.body || {}); audit('harbor', null, `Added ${c.name} to the Harbormaster on-call list`, 'info'); res.status(201).json(c); }));
+api.patch('/harbor/master/contacts/:id', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; hm.updateContact(req.params.id, req.body || {}); res.json(hm.view()); }));
+api.delete('/harbor/master/contacts/:id', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; hm.removeContact(req.params.id); audit('harbor', null, 'Removed an on-call contact', 'info'); res.status(204).end(); }));
+api.put('/harbor/master/rules', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; hm.setRules(req.body || {}); if (req.headers.origin) hm.setBase(req.headers.origin); res.json(hm.view()); }));
+api.post('/harbor/master/test', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; if (req.headers.origin) hm.setBase(req.headers.origin); res.json(await hm.test(me(req))); }));
+api.post('/harbor/master/ack/:inc', hwrap(async (req, res) => { if (!adminOnly(req, res)) return; const r = await hm.ack(req.params.inc, null, null, me(req)); if (!r.ok) return notFound(res, 'Alert'); res.json(r); }));
 
 /* ---- users (admin only; the middleware above already blocks members) ---- */
 const validApps = () => new Set(registry.apps.map((a) => a.id));
@@ -1055,11 +1208,11 @@ api.get('/connections', wrap(async (req, res) => {
   const [gh, host] = await Promise.all([github.status(), ops.hostInfo().catch(() => null)]);
   res.json({ ...integrations.pub(), githubStatus: gh, aiGateway: llm.gateway(), noDocker: env.NO_DOCKER === '1', ollama: { installed: !!monitor.containers.ollama, state: monitor.containers.ollama?.state || null }, memTotal: host?.memTotal || null, presets: [
     { id: 'ollama', name: 'Ollama on this server', baseUrl: 'http://ollama:11434/v1', model: 'qwen2.5-coder:7b', key: false, note: 'Free and private. Needs about 6 GB of free RAM for the 7B model.' },
-    { id: 'groq', name: 'Groq (free tier)', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', key: true, note: 'Free key from console.groq.com. Fast and strong.' },
-    { id: 'xai', name: 'Grok (xAI)', baseUrl: 'https://api.x.ai/v1', model: 'grok-3-mini', key: true, note: 'Key from console.x.ai. Press Test, then pick any model your account lists.' },
+    { id: 'groq', name: 'Groq (free tier)', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', key: true, note: 'Free key from console.groq.com. Very fast; the free plan allows about 100 requests a day per model, so it suits a backup best.' },
+    { id: 'xai', name: 'Grok (xAI)', baseUrl: 'https://api.x.ai/v1', model: 'grok-4.3', key: true, note: 'Paid per use, no free tier: add credit at console.x.ai, then paste the key. Press Test; any model your account lists works.' },
     { id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', key: true, note: 'Key from platform.openai.com.' },
     { id: 'anthropic', name: 'Claude (Anthropic)', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-4-5', key: true, note: 'Key from console.anthropic.com. Uses Anthropic OpenAI-compatible endpoint.' },
-    { id: 'gemini', name: 'Google Gemini (free tier)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.0-flash', key: true, note: 'Free key from aistudio.google.com.' },
+    { id: 'gemini', name: 'Google Gemini (free tier)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-lite-latest', key: true, note: 'Free key from aistudio.google.com. Flash-Lite is fast and has the biggest free daily allowance; the newest Flash models allow only a few requests a day for free.' },
     { id: 'openrouter', name: 'OpenRouter (free models)', baseUrl: 'https://openrouter.ai/api/v1', model: 'deepseek/deepseek-chat-v3-0324:free', key: true, note: 'Free key from openrouter.ai. Free models are rate limited.' },
   ] });
 }));
@@ -1341,6 +1494,9 @@ api.delete('/apps/:id', wrap(async (req, res) => {
 }));
 api.get('/dns/domains', wrap(async (req, res) => res.json({ ...(await dns.domains()), serverIp: registry.serverIp })));
 api.delete('/connections/llm', (req, res) => { integrations.clearLlm(); res.status(204).end(); });
+api.put('/connections/llm-backup', wrap(async (req, res) => { try { integrations.setLlmFallback(req.body || {}); } catch (e) { return badRequest(res, e.message); } audit('settings', null, `Backup AI model set to ${req.body.model}`, 'info'); res.json(integrations.pub().llmFallback); }));
+api.delete('/connections/llm-backup', (req, res) => { integrations.clearLlmFallback(); res.status(204).end(); });
+api.post('/connections/llm-backup/test', wrap(async (req, res) => { try { res.json(await llm.testBackup()); } catch (e) { badRequest(res, e.message); } }));
 api.post('/connections/llm/test', wrap(async (req, res) => res.json(await llm.test())));
 api.get('/connections/llm/models', wrap(async (req, res) => res.json({ models: await llm.models() })));
 api.post('/connections/ollama/install', wrap(async (req, res) => {
@@ -1622,6 +1778,16 @@ app.get('/themes/:file', (req, res) => {
 app.use((req, res, next) => /^\/jarvis(?:\/|$)/i.test(req.path) ? notFound(res, 'Page') : next());
 
 /* ---- static UI ---- */
+// Fewer round trips on every visit: one stylesheet, all modules preloaded (lib/assets.js). PACK_ASSETS=0 serves files as written.
+if (env.PACK_ASSETS !== '0') {
+  let packed = null; const page = () => (packed ||= packPage(path.join(here, 'public')));
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    if (req.path === '/' || req.path === '/index.html') return res.set('Cache-Control', 'no-cache').type('html').send(page().html);
+    if (req.path === page().cssPath) return res.set('Cache-Control', 'public, max-age=31536000, immutable').type('css').send(page().css);
+    next();
+  });
+}
 app.use(express.static(path.join(here, 'public'), { maxAge: '1h', setHeaders: (res, p) => { if (p.endsWith('index.html')) res.set('Cache-Control', 'no-cache'); } }));
 app.get('/openapi.yaml', (req, res) => res.sendFile(path.join(here, 'openapi.yaml')));
 app.use((err, req, res, next) => {
@@ -1672,10 +1838,10 @@ const giftTimer = setInterval(() => {
 const stop = () => { monitor.stop(); autopilot.stop(); gitx.stop(); clearInterval(giftTimer); };
 // On Vercel, vercel/index.js passes requests in and the platform owns the socket and the process.
 if (!env.VERCEL) {
-  const server = app.listen(PORT, () => console.log(`DevX Control on :${PORT}${DEMO ? ' (DEMO MODE)' : ''}`));
+  const server = app.listen(PORT, () => console.log(`DevX Harbor on :${PORT}${DEMO ? ' (DEMO MODE)' : ''}`));
   const shutdown = () => { stop(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
   process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
 }
 
 const working = () => autopilot.busy();
-export { app, monitor, auth, users, stop, working, github, llm, publicGit, registry };
+export { app, monitor, harbor, auth, users, stop, working, github, llm, publicGit, registry };

@@ -27,18 +27,20 @@ export const motion = {
     const vh = innerHeight;
     const first = nodes.filter((n) => n.getBoundingClientRect().top < vh * 0.95);
     const rest = nodes.filter((n) => !first.includes(n));
-    const from = { y: 26, opacity: 0, filter: 'blur(6px)' };
-    const to = { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.7, ease: 'power3.out', clearProps: 'transform,opacity,filter' };
-    g.fromTo(first, from, { ...to, stagger: 0.055, delay: 0.05 });
+    // cards rise out of depth, tipped back, and settle face-on in reading order
+    const from = { y: 34, z: -120, rotationX: 9, opacity: 0, transformPerspective: 1400, transformOrigin: '50% 100%' };
+    const to = { y: 0, z: 0, rotationX: 0, opacity: 1, duration: 0.75, ease: 'power3.out', clearProps: 'transform,opacity' };
+    g.fromTo(first, from, { ...to, stagger: 0.055 });
     if (rest.length && window.ScrollTrigger) {
       g.set(rest, from);
-      window.ScrollTrigger.batch(rest, { start: 'top 94%', once: true, onEnter: (els) => g.to(els, { ...to, stagger: 0.07 }) });
+      window.ScrollTrigger.batch(rest, { start: 'top 94%', once: true, onEnter: (els) => g.to(els, { ...to, stagger: 0.055 }) });
     } else if (rest.length) g.fromTo(rest, from, { ...to, stagger: 0.05, delay: 0.2 });
   },
 
   /** Decode-style text reveal for [data-decode]. */
   decode(root) {
-    if (reduce) return;
+    // scrambled-letter reveals read as a gimmick in a console: the text simply shows
+    if (reduce || true) return;
     root.querySelectorAll('[data-decode]').forEach((el) => {
       if (el.dataset.dc) return; el.dataset.dc = '1';
       const final = el.textContent, chars = 'ABCDEF0123456789<>/#$%&';

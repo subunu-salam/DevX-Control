@@ -363,7 +363,7 @@ export const PRESETS = (() => {
     const id = dnaId(d); if (seen.has(id)) continue; seen.add(id);
     const n = out.length; const name = `${ADJ[n % ADJ.length]} ${NOUN[Math.floor(n / ADJ.length) % NOUN.length]}${n >= ADJ.length * NOUN.length ? ` ${Math.floor(n / (ADJ.length * NOUN.length)) + 1}` : ''}`;
     const fits = fitsOf(d); if (!fits.includes(cat)) fits.unshift(cat);
-    out.push({ id, name, family: st.family, mode: pal.mode, cat, fits, dna: d, blurb: `${st.name} · ${bd.name} backdrop · ${imageryById(d.imagery).name} images · ${motionById(d.motion).name} · ${typeById(d.type).name}` });
+    out.push({ id, name, family: st.family, mode: pal.mode, cat, fits, dna: d, blurb: `${st.name}, ${bd.name} backdrop, ${imageryById(d.imagery).name} images, ${motionById(d.motion).name}, ${typeById(d.type).name}` });
   }
   return out;
 })();

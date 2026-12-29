@@ -3,7 +3,8 @@ import { h, clear, icon, fmt, orb, STATUS_LABEL, actionBtn, confirmDialog, toast
 import { api } from '../api.js';
 import { sparkline, radar } from '../charts.js';
 import { fx } from '../fx.js';
-import { mountScene } from '../scene.js';
+import { getStage } from '../stage.js';
+import { inView, position } from '../lib/fleetscale.js';
 
 const GROUP_ORDER = ['Live projects', 'AI', 'Platforms', 'Sites'];
 
@@ -69,19 +70,32 @@ export function fleetPage(ctx) {
   const rad = radar((id) => ctx.go(`/app/${id}`));
   const sceneBox = h('div', { class: 'scene-box' }, rad.el);
   const sceneWrap = h('div', { class: 'scene-wrap hud-frame' },
-    h('span', { class: 'hud-tag corner tl', dataset: { t: 'live' } }, 'NODE GRAPH'), h('span', { class: 'hud-tag corner tr', dataset: { t: 'ok' } }, 'LINK SECURE'),
-    sceneBox, h('div', { class: 'scene-cap' }, h('span', {}, 'Core: your server'), h('span', {}, 'Nodes: apps'), h('span', {}, 'Hover or tab to inspect')));
-  let scene = null, dead = false;
-  mountScene(sceneBox, { apps: ctx.fleet.apps, onOpen: (id) => ctx.go(`/app/${id}`) }).then((sc) => { if (dead) { sc?.destroy(); return; } if (sc) { scene = sc; rad.el.remove(); } });
+    h('span', { class: 'hud-tag corner tl', dataset: { t: 'live' } }, 'YOUR HARBOR'), h('span', { class: 'hud-tag corner tr', dataset: { t: 'ok' } }, 'LIVE VIEW'),
+    sceneBox, h('div', { class: 'scene-cap' }, h('span', {}, 'Ships: your apps'), h('span', {}, 'Further out: slower to answer')));
+  ctx.crumbs([{ label: 'Command center', href: '#/' }, { label: 'Fleet and services' }]);
+  void sceneWrap; void getStage;
   const headline = h('h1');
   const lede = h('p', { class: 'lede' });
   const strip = h('div', { class: 'stat-strip' });
   const banner = h('div');
   const groupsEl = h('div');
   const ticker = h('div', { class: 'ticker', 'aria-label': 'Recent activity', role: 'marquee' });
+  const search = h('input', { class: 'field', type: 'search', placeholder: 'Find a project', 'aria-label': 'Find a project' });
+  let view = 'all';
+  const tabs = h('div', { class: 'seg fl-tabs', role: 'tablist' }, [['all', 'All'], ['live', 'Live'], ['sample', 'Samples'], ['attention', 'Needs attention']].map(([k, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === view), dataset: { k }, onclick: (e) => { view = k; tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b === e.currentTarget))); filter(); } }, label)));
   const el = h('div', {}, banner,
-    h('section', { class: 'hero' }, h('div', {}, h('div', { class: 'hud-eyebrow', 'data-decode': '' }, 'Overview · live'), headline, lede, strip), sceneWrap),
-    ticker, groupsEl);
+    h('header', { class: 'page-head' }, h('div', {}, h('div', { class: 'hud-eyebrow' }, 'Every project in one list'), headline, lede)),
+    strip, h('div', { class: 'row wrap fl-bar' }, tabs, h('span', { class: 'grow' }), search),
+    groupsEl);
+  void ticker;
+  function filter() {
+    const q = search.value.trim().toLowerCase();
+    for (const [id, r] of rows) { const a = (ctx.state?.fleet || ctx.fleet).apps.find((x) => x.id === id); if (!a) continue;
+      const okView = view === 'all' || (view === 'live' && a.hosted) || (view === 'sample' && !a.hosted) || (view === 'attention' && ['down', 'crashing', 'degraded'].includes(a.status));
+      r.el.hidden = !(okView && (!q || a.name.toLowerCase().includes(q) || (a.urls[0]?.url || '').includes(q))); }
+    groupsEl.querySelectorAll('section.group').forEach((g) => { g.hidden = ![...g.querySelectorAll('.vessel')].some((v) => !v.hidden); });
+  }
+  search.addEventListener('input', filter);
   api('/events?limit=14').then((r) => {
     if (!r.data.length) { ticker.remove(); return; }
     let prev = ''; const items = r.data.filter((e) => (e.msg === prev ? false : (prev = e.msg, true))).map((e) => h('span', { class: 'it', dataset: { l: e.level } }, h('i'), e.msg, h('time', {}, fmt.ago(e.t))));
@@ -100,7 +114,7 @@ export function fleetPage(ctx) {
   function update(f) {
     const s = f.summary;
     clear(banner);
-    if (f.demo) { banner.append(h('div', { class: 'banner demo' }, icon('alert'), h('span', {}, f.apps.some((a) => a.hosted) ? 'Live projects are real: uptime, speed, certificates and commits. Apps marked (sample), and CPU, memory and containers, are simulated until DevX Control runs on a server.' : 'Demo mode: this is simulated data. Run DevX Control on your server to see the real fleet.'))); const dk = schemePicker({ dock: true }); if (dk && !document.querySelector('.schemes.dock')) document.body.append(dk); }
+    if (f.demo) { banner.append(h('div', { class: 'banner demo' }, icon('alert'), h('span', {}, f.apps.some((a) => a.hosted) ? 'Live projects are real: uptime, speed, certificates and commits. Apps marked (sample), and CPU, memory and containers, are simulated until DevX Harbor runs on a server.' : 'Demo mode: this is simulated data. Run DevX Harbor on your server to see the real fleet.'))); const dk = schemePicker({ dock: true }); if (dk && !document.querySelector('.schemes.dock')) document.body.append(dk); }
     if (f.dockerError) banner.append(h('div', { class: 'banner' }, icon('alert'), h('span', {}, `Cannot reach Docker: ${f.dockerError}. Check that the socket is mounted.`)));
 
     const attention = s.down + s.degraded;
@@ -120,7 +134,7 @@ export function fleetPage(ctx) {
       stat('Updates', f.apps.filter((a) => a.behind > 0).length, '', f.apps.some((a) => a.behind > 0) ? 'warn' : ''),
       f.host && stat('Disk used', Math.round((f.host.diskUsed / f.host.diskTotal) * 100) || '-', '%', f.host.diskUsed / f.host.diskTotal > 0.85 ? 'bad' : ''),
     );
-    rad.update(f.apps, ctx.hoverId); scene?.update(f.apps);
+    rad.update(f.apps, ctx.hoverId); void inView; void position;
 
     const key = f.apps.map((a) => a.id).join();
     if (key !== builtFor) {
@@ -133,11 +147,10 @@ export function fleetPage(ctx) {
       }
     }
     for (const a of f.apps) rows.get(a.id)?.update(a, false);
+    filter();
     if (key !== builtFor || !built) { built = true; queueMicrotask(() => window.dispatchEvent(new Event('dc:content'))); }
   }
   update(ctx.fleet);
   // hovering a row highlights its blip
-  groupsEl.addEventListener('pointerover', (e) => { const r = e.target.closest?.('.vessel'); if (r) rad.hover(r.dataset.id, true); });
-  groupsEl.addEventListener('pointerleave', () => rad.hover('', false));
-  return { el, update, title: 'Fleet', destroy() { dead = true; scene?.destroy(); } };
+  return { el, update, title: 'Fleet and services' };
 }

@@ -38,7 +38,7 @@ export async function deployWithLog(app, { path = null, body = null, title = 'Up
 }
 
 export function updatesPage(ctx) {
-  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Updates' }]);
+  ctx.crumbs([{ label: 'Command center', href: '#/' }, { label: 'Updates' }]);
   const list = h('div', { class: 'upd-list' }); let rows = [], every = 5;
   const head = h('div', { class: 'upd-sum' });
 
@@ -63,14 +63,14 @@ export function updatesPage(ctx) {
       try { await api(`/apps/${r.id}/settings`, { method: 'PUT', body: { autoPull: e.target.checked } }); r.autoPull = e.target.checked; toast(`Auto-pull ${r.autoPull ? 'on' : 'off'} for ${r.name}`, r.autoPull ? 'ok' : 'info'); }
       catch (er) { e.target.checked = !e.target.checked; toast(er.message, 'bad'); }
     } });
-    const pend = u?.pending?.length ? h('details', { class: 'pend' }, h('summary', {}, 'See what changed'), u.pending.map((c) => h('div', { class: 'commit' }, h('span', { class: 'mono' }, c.hash), h('span', {}, c.subject), h('span', { class: 'muted small' }, `${c.author} · ${fmt.ago(Date.parse(c.when))}`)))) : null;
+    const pend = u?.pending?.length ? h('details', { class: 'pend' }, h('summary', {}, 'See what changed'), u.pending.map((c) => h('div', { class: 'commit' }, h('span', { class: 'mono' }, c.hash), h('span', {}, c.subject), h('span', { class: 'muted small' }, `${c.author}, ${fmt.ago(Date.parse(c.when))}`)))) : null;
     return h('article', { class: 'upd panel', dataset: { s: state[0] }, 'data-reveal': '' },
       h('div', { class: 'upd-top' },
         h('div', {}, h('h3', {}, h('a', { href: `#/app/${r.id}${a?.hosted ? '' : '/deploy'}` }, r.name)), r.repo && h('a', { class: 'muted small', href: `https://github.com/${r.repo}`, target: '_blank', rel: 'noopener noreferrer' }, r.repo)),
         h('span', { class: `chip ${state[0] === 'ok' ? 'ok' : state[0] === 'warn' ? 'warn' : state[0] === 'bad' ? 'bad' : ''}` }, state[1])),
       u?.checkout && h('dl', { class: 'kv tight' },
-        h('dt', {}, 'Latest on GitHub'), h('dd', {}, u.remote ? h('span', {}, h('span', { class: 'mono' }, u.remote.hash), ' ', u.remote.subject, h('span', { class: 'muted small' }, ` · ${fmt.ago(Date.parse(u.remote.when))}`)) : '-'),
-        !a?.hosted && h('dt', {}, 'Running here'), !a?.hosted && h('dd', {}, u.local ? h('span', {}, h('span', { class: 'mono' }, u.local.hash), ' ', u.local.subject, h('span', { class: 'muted small' }, ` · ${fmt.ago(Date.parse(u.local.when))}`)) : '-'),
+        h('dt', {}, 'Latest on GitHub'), h('dd', {}, u.remote ? h('span', {}, h('span', { class: 'mono' }, u.remote.hash), ' ', u.remote.subject, h('span', { class: 'muted small' }, `, ${fmt.ago(Date.parse(u.remote.when))}`)) : '-'),
+        !a?.hosted && h('dt', {}, 'Running here'), !a?.hosted && h('dd', {}, u.local ? h('span', {}, h('span', { class: 'mono' }, u.local.hash), ' ', u.local.subject, h('span', { class: 'muted small' }, `, ${fmt.ago(Date.parse(u.local.when))}`)) : '-'),
         h('dt', {}, 'Branch'), h('dd', {}, h('span', { class: 'chip' }, icon('branch', 13), u.branch), u.dirty && h('span', { class: 'chip warn', style: { marginLeft: '8px' } }, 'uncommitted changes on server'))),
       pend,
       a?.hosted ? h('div', { class: 'upd-foot' }, h('span', { class: 'muted small' }, 'Its own host deploys it. New commits show up here.')) : h('div', { class: 'upd-foot' },

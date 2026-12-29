@@ -10,7 +10,7 @@ import { cleanHosted } from '../lib/hosted.js';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = process.env;
 env.DEMO = '1';
-env.DATA_DIR ||= '/tmp/devx-control';
+env.DATA_DIR ||= '/tmp/devx-fleet';
 env.APPS_DIR ||= '/tmp/devx-apps';
 env.APPS_JSON ||= path.join(root, 'apps.demo.json');
 env.AUTO_BACKUP ||= '0';
@@ -26,7 +26,8 @@ const at = (f) => path.join(dir, f);
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const hasStore = () => !!(env.BLOB_READ_WRITE_TOKEN || env.BLOB_STORE_ID || env.STATE_STORE);
 
-let cur = null; let boot = null; let reloads = 0; let demo = null; let jobsPending = () => false;
+let cur = null; let boot = null; let lastKept = Date.now();
+let reloads = 0; let demo = null; let jobsPending = () => false;
 let state = null; let storage = 'off'; let active = 0; let syncing = null; let checked = 0; let saving = Promise.resolve();
 
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(at(f), 'utf8')); } catch { return null; } };
@@ -159,14 +160,17 @@ export default async function handler(req, res) {
     if (state) {
       const seen = +(/(?:^|;\s*)dc_v=(\d+)/.exec(req.headers.cookie || '')?.[1] || 0);
       const watching = /^\/api\/v1\/(autopilot|reviews)(\/|$)/.test(url) && Date.now() - checked > 10000; // a scan may be running in another copy
-      if (req.method === 'GET' && (watching || url === '/api/v1/session')) { checked = Date.now(); await sync(); } else if (seen > state.version) await sync(); // newer data exists, or a page was just opened
+      const writes = url.startsWith('/cron/') || url.startsWith('/ack/') || url.startsWith('/tg/') || url.startsWith('/api/v1/voice/'); // watch, acknowledge and team chat must see the latest alerts, or two copies could both wake people
+      if (writes || (req.method === 'GET' && (watching || url === '/api/v1/session'))) { checked = Date.now(); await sync(); } else if (seen > state.version) await sync(); // newer data exists, or a page was just opened
     }
     // Timers pause while a copy is idle, so refresh before answering if the last sample is old.
     if (Date.now() - cur.monitor.lastTick > 20000) await cur.monitor.tick();
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !url.startsWith('/preview/')) saveBeforeReply(req, res);
+    if (cur.monitor.pending.size) later(Promise.allSettled([...cur.monitor.pending]).then(save)); // alerts finish after the reply, then are saved so no other copy repeats them
+    if (state && Date.now() - lastKept > 600000 && cur.monitor.lastTick > lastKept) { lastKept = Date.now(); later(save()); } // uptime history and incidents outlive this copy
+    if ((!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !url.startsWith('/preview/')) || url.startsWith('/cron/') || url.startsWith('/ack/') || url.startsWith('/tg/') || url.startsWith('/api/v1/voice/')) saveBeforeReply(req, res);
     cur.app.handle(req, res);
   } catch (e) {
     console.error('startup failed:', e.message);
-    res.statusCode = 503; res.setHeader('Content-Type', 'text/plain'); res.end('DevX Control is not configured yet. Check the deployment logs.');
+    res.statusCode = 503; res.setHeader('Content-Type', 'text/plain'); res.end('DevX Harbor is not configured yet. Check the deployment logs.');
   }
 }

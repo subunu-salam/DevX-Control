@@ -1,4 +1,4 @@
-/* DevX Control - tokens first, then base, layout, components, pages. */
+/* DevX Harbor - tokens first, then base, layout, components, pages. */
 :root, :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #05141a; --rail: #071a21; --panel: #0a2029; --panel-2: #0f2c37; --raise: #143644;
@@ -6,7 +6,7 @@
   --text: #dcefea; --text-2: #a4c0c4; --text-3: #7fa0a6;
   --accent: #8aa8ff; --accent-ink: #06121f; --accent-soft: rgba(138,168,255,.14);
   --ok: #0ca30c; --ok-text: #4fd84f; --warn: #fab219; --serious: #ec835a; --bad: #d03b3b; --bad-text: #ff7b7b; --idle: #6f8a90;
-  --s1: #3987e5; --s2: #d95926; --s3: #9085e9;
+  --s1: #3987e5; --s2: #d95926; --s3: #85e9e9;
   --shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 10px 30px -12px rgba(0,0,0,.6);
   --glow-ok: 0 0 0 3px rgba(12,163,12,.18), 0 0 14px rgba(12,163,12,.5);
   --scrim: rgba(2,10,14,.66);
@@ -18,7 +18,7 @@
   --text: #0b1f24; --text-2: #3b5459; --text-3: #546c71;
   --accent: #3552d6; --accent-ink: #ffffff; --accent-soft: rgba(53,82,214,.10);
   --ok: #0a8a0a; --ok-text: #0a6b0a; --warn: #d79300; --serious: #cf5a2e; --bad: #c42b2b; --bad-text: #a82020; --idle: #6a8186;
-  --s1: #2a78d6; --s2: #c4501b; --s3: #6250d6;
+  --s1: #2a78d6; --s2: #c4501b; --s3: #50d4d6;
   --shadow: 0 1px 2px rgba(10,40,50,.06), 0 8px 24px -14px rgba(10,40,50,.25);
   --glow-ok: 0 0 0 3px rgba(10,138,10,.16);
   --scrim: rgba(10,30,36,.4);

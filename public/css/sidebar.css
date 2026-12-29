@@ -32,7 +32,7 @@
   .sb-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border: 0; background: transparent; color: var(--text-2); font: 500 13.5px var(--f-body); border-radius: 12px; text-align: left; }
   .sb-btn:hover, .sb-row.in .sb-btn { color: var(--text); }
   .sb-lb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sb-row.on { background: linear-gradient(135deg, rgba(182, 156, 255, .30), rgba(124, 58, 237, .24)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+  .sb-row.on { background: linear-gradient(135deg, rgba(156, 247, 255, .30), rgba(58, 212, 237, .24)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
   .sb-row.on .sb-btn { color: var(--text); }
   .sb-chev { width: 28px; height: 28px; margin-right: 4px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); }
   .sb-chev:hover { background: var(--raise); color: var(--text); }

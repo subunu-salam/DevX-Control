@@ -1,9 +1,13 @@
 // App shell: auth gate, router, polling, theme, command palette wiring.
+import { dress } from './dress.js';
 import { schemePicker, openAppearance } from './scheme-ui.js';
-import { h, clear, icon, toast, fmt, $, modal } from './ui.js';
+import { h, clear, icon, toast, fmt, $, modal , flagMark } from './ui.js';
 import { api, setCsrf, setUnauthHandler } from './api.js';
 import { loginView } from './pages/login.js';
 import { fleetPage } from './pages/fleet.js';
+import { commandPage } from './pages/command.js';
+import { analyticsPage } from './pages/analytics.js';
+import { harbormasterPage } from './pages/harbormaster.js';
 import { appPage } from './pages/app.js';
 import { backupsPage } from './pages/backups.js';
 import { activityPage } from './pages/activity.js';
@@ -28,19 +32,32 @@ import { automationPage } from './pages/automation.js';
 import { ledgerPage } from './pages/ledger.js';
 import { databasesPage } from './pages/mongo.js';
 import { makeSidebar } from './sidebar.js';
-import { mountAssistant } from './assistant.js';
+import { briefingPage, incidentsPage, healthPage, limitsPage, settingsCheckPage, clientsPage, wallPage } from './pages/harbor.js';
+import { mountVoice } from './voice.js';
+import { memoryPage } from './pages/memory.js';
 
 const root = document.getElementById('app');
 const state = { fleet: null, page: null, session: null, timer: null, ticker: null, failures: 0 };
 
 const NAV = [
-  { path: '/', label: 'Overview', icon: 'radar', pip: 'fleet', g: 'main', match: (p) => p === '/' || p.startsWith('/app/') },
+  { path: '/', label: 'Command center', icon: 'radar', pip: 'fleet', g: 'main', match: (p) => p === '/' || p.startsWith('/app/') || p === '/fleet' },
+  { path: '/fleet', label: 'Fleet and services', icon: 'list', g: 'main', match: (p) => p === '/fleet' },
+  { path: '/memory', label: 'Memory', icon: 'book', g: 'harbor', note: 'What Harbormaster remembers', match: (p) => p === '/memory' },
+  { path: '/analytics', label: 'Analytics', icon: 'activity', g: 'harbor', note: 'Speed and uptime over time', match: (p) => p === '/analytics' },
+  { path: '/harbormaster', label: 'Harbormaster', icon: 'shieldcheck', g: 'harbor', note: 'Always-on watch and WhatsApp alerts', match: (p) => p === '/harbormaster' },
   { path: '/pipeline', label: 'Autopilot', icon: 'flow', g: 'main', match: (p) => p === '/pipeline' },
   { path: '/reviews', label: 'Reviews', icon: 'diff', pip: 'reviews', g: 'main', match: (p) => p.startsWith('/reviews') },
   { path: '/studio', label: 'Studio', icon: 'cube', g: 'main', match: (p) => p === '/studio' },
   { path: '/create', label: 'Create', icon: 'sparkle', g: 'main', match: (p) => p === '/create' },
   { path: '/design', label: 'Design', icon: 'palette', g: 'main', match: (p) => p === '/design' },
   { path: '/orbit', label: 'Orbit', icon: 'radar', g: 'main', match: (p) => p === '/orbit' || p.startsWith('/orbit/') },
+  { path: '/briefing', label: 'Briefing', icon: 'bell', g: 'harbor', note: 'Today, read aloud', match: (p) => p === '/briefing' },
+  { path: '/incidents', label: 'Incidents', icon: 'alert', pip: 'incidents', g: 'harbor', note: 'Outages and likely cause', match: (p) => p === '/incidents' },
+  { path: '/health', label: 'Health score', icon: 'gauge', g: 'harbor', note: 'One grade per project', match: (p) => p === '/health' },
+  { path: '/limits', label: 'Plan limits', icon: 'layers', g: 'harbor', note: 'Free plans in use', match: (p) => p === '/limits' },
+  { path: '/settings-check', label: 'Settings check', icon: 'scan', g: 'harbor', note: 'Missing environment variables', match: (p) => p === '/settings-check' },
+  { path: '/clients', label: 'Client pages', icon: 'globe', g: 'harbor', note: 'Status pages, reports, demo logins', match: (p) => p === '/clients' },
+  { path: '/wall', label: 'TV wall', icon: 'grid', g: 'harbor', note: 'Full-screen office display', match: (p) => p === '/wall' },
   { path: '/databases', label: 'Databases', icon: 'db', g: 'system', note: 'Browse and edit MongoDB', match: (p) => p === '/databases' },
   { path: '/users', label: 'Users', icon: 'user', g: 'system', note: 'Who can see which project', match: (p) => p === '/users' },
   { path: '/connections', label: 'Connections', icon: 'key', g: 'system', note: 'GitHub and AI model', match: (p) => p === '/connections' },
@@ -53,13 +70,13 @@ const NAV = [
   { path: '/ledger', label: 'Ledger', icon: 'activity', g: 'system', note: 'Reports and Nexus status', match: (p) => p === '/ledger' },
   { path: '/automation', label: 'Automation', icon: 'gauge', g: 'system', note: 'Orbit switches, all off', match: (p) => p === '/automation' },
 ];
-const ADMIN_ONLY = new Set(['/connections', '/databases', '/vault', '/host', '/users', '/onboard', '/create']);
+const ADMIN_ONLY = new Set(['/harbormaster', '/settings-check', '/clients', '/connections', '/databases', '/vault', '/host', '/users', '/onboard', '/create']);
 let MAIN = [], SYSTEM = [];
 const me = { admin: true, operate: true };
 function applyRole(s) {
-  me.admin = s.role === 'admin'; me.operate = me.admin || s.access === 'operate';
+  me.user = s.user || me.user || ''; me.admin = s.role === 'admin'; me.operate = me.admin || s.access === 'operate';
   const vis = (n) => me.admin || !ADMIN_ONLY.has(n.path);
-  MAIN = NAV.filter((n) => n.g === 'main' && vis(n)); SYSTEM = NAV.filter((n) => n.g === 'system' && vis(n));
+  MAIN = NAV.filter((n) => n.g === 'main' && vis(n)); SYSTEM = NAV.filter((n) => (n.g === 'system' || n.g === 'harbor') && vis(n));
 }
 applyRole({ role: 'admin' });
 const dockList = () => ['/', '/pipeline', '/onboard', '/reviews'].filter((p) => me.admin || p !== '/onboard');
@@ -71,7 +88,7 @@ function theme(next) {
   const val = next || (cur === 'dark' ? 'light' : 'dark');
   document.documentElement.classList.add('theme-switching');
   document.documentElement.dataset.theme = val;
-  try { localStorage.setItem('dc-theme', val); } catch { /* ignore */ }
+  try { localStorage.setItem('hb-mode', val); } catch { /* ignore */ }
   void document.documentElement.offsetHeight;
   requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching')));
   return val;
@@ -129,7 +146,7 @@ function buildShell() {
   document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu) { closeMenu(); sysBtn.focus(); } });
   const pill = h('nav', { class: 'pill', 'aria-label': 'Main' },
-    h('a', { class: 'brand', href: '#/', 'aria-label': 'DevX Control home' }, h('span', { class: 'logo' }, icon('radar', 22)), h('span', { class: 'wm' }, h('b', {}, 'DEVX'), h('small', {}, 'CONTROL'))),
+    h('a', { class: 'brand', href: '#/', 'aria-label': 'DevX Harbor home' }, h('span', { class: 'logo' }, flagMark()), h('span', { class: 'wm' }, h('b', {}, 'DevX Harbor'), h('small', {}, 'Port of DevX'))),
     h('div', { class: 'nvs' }, MAIN.map((n) => navBtn(n)), sysWrap),
     h('span', { class: 'vr' }),
     live,
@@ -152,11 +169,20 @@ function buildShell() {
   const crumbs = h('div', { class: 'crumbs', 'aria-label': 'Breadcrumb' });
   const main = h('main', { id: 'main', tabindex: -1 });
   const bar = h('header', { class: 'hud-top' }, pill);
-  const el = h('div', { class: 'shell' }, spaceBg(), bar, side.el, h('div', { class: 'main-col' }, crumbs, main), dock);
+  const bell = h('a', { class: 'tb-bell', href: '#/incidents', title: 'Incidents', 'aria-label': 'Incidents' }, icon('bell', 18), h('span', { class: 'pip', dataset: { pip: 'incidents' }, hidden: true }));
+  const watch = h('a', { class: 'tb-watch', href: '#/harbormaster', title: 'Harbormaster' }, h('i'), h('span', {}, 'Harbormaster'));
+  const tbSearch = h('button', { class: 'tb-search', type: 'button', onclick: () => palette() }, icon('search', 14), h('span', {}, 'Search'), h('kbd', {}, 'Ctrl K'));
+  const ask = h('button', { class: 'tb-ask', type: 'button', onclick: () => document.querySelector('.vx-fab')?.click() }, icon('sparkle', 14), h('span', {}, 'Ask Harbormaster'));
+  // day and night: the whole console and the harbour follow it
+  const dayNight = h('button', { class: 'tb-mode', type: 'button', onclick: () => { theme(); paintTheme(); } });
+  const paintMode = () => { const dark = document.documentElement.dataset.theme === 'dark'; clear(dayNight).append(icon(dark ? 'sun' : 'moon', 16)); dayNight.setAttribute('aria-label', dark ? 'Switch to day mode' : 'Switch to night mode'); dayNight.title = dark ? 'Day mode' : 'Night mode'; };
+  new MutationObserver(paintMode).observe(document.documentElement, { attributeFilter: ['data-theme'] }); paintMode();
+  const topbar = h('header', { class: 'topbar' }, crumbs, h('div', { class: 'tb-right' }, tbSearch, watch, dayNight, bell, ask));
+  const el = h('div', { class: 'shell' }, spaceBg(), bar, side.el, h('div', { class: 'main-col' }, topbar, main), dock);
   const paintTheme = () => { const dark = document.documentElement.dataset.theme === 'dark'; clear(themeBtn).append(icon(dark ? 'sun' : 'moon', 18), h('span', {}, h('b', {}, dark ? 'Light theme' : 'Dark theme'))); };
   paintTheme();
   addEventListener('scroll', () => bar.classList.toggle('scrolled', scrollY > 8), { passive: true });
-  return { el, rail: el, pill, dock, crumbs, live, main, paintTheme, side };
+  return { el, rail: el, pill, dock, crumbs, live, main, paintTheme, side, watch };
 }
 
 function paintChrome() {
@@ -173,6 +199,7 @@ function paintChrome() {
   set('fleet', f ? f.summary.down + f.summary.degraded : 0);
   set('updates', f ? f.apps.filter((a) => a.behind > 0).length : 0);
   set('reviews', f?.summary.reviews || 0);
+  set('incidents', f?.summary.incidents || 0);
   const p = route();
   shell.el.querySelectorAll('[data-path]:not(.sb-btn)').forEach((b) => { const n = NAV.find((x) => x.path === b.dataset.path); if (n.match(p)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const inSys = SYSTEM.some((n) => n.match(p) ) || p === '/onboard' || p === '/studio' && false;
@@ -181,8 +208,8 @@ function paintChrome() {
 
 function crumbs(parts) {
   clear(shell.crumbs);
-  shell.crumbs.hidden = parts.length < 2;
-  if (parts.length < 2) return;
+  shell.crumbs.hidden = false;
+  if (!parts.length) parts = [{ label: 'Command center' }];
   parts.forEach((c, i) => {
     if (i) shell.crumbs.append(h('span', { class: 'sep', 'aria-hidden': 'true' }, '/'));
     shell.crumbs.append(c.href ? h('a', { href: c.href }, c.label) : h('span', { class: 'here' }, c.label));
@@ -201,7 +228,18 @@ function renderPage() {
     const app = state.fleet.apps.find((a) => a.id === m[1]);
     if (!app) { toast('That app does not exist', 'bad'); return go('/'); }
     page = appPage({ ...ctx, id: m[1], tab: m[2] || 'overview' });
-  } else if (p === '/pipeline') page = pipelinePage(ctx);
+  } else if (p === '/fleet') page = fleetPage(ctx);
+  else if (p === '/analytics') page = analyticsPage(ctx);
+  else if (p === '/harbormaster') page = harbormasterPage(ctx);
+  else if (p === '/briefing') page = briefingPage(ctx);
+  else if (p === '/memory') page = memoryPage(ctx);
+  else if (p === '/incidents') page = incidentsPage(ctx);
+  else if (p === '/health') page = healthPage(ctx);
+  else if (p === '/limits') page = limitsPage(ctx);
+  else if (p === '/settings-check') page = settingsCheckPage(ctx);
+  else if (p === '/clients') page = clientsPage(ctx);
+  else if (p === '/wall') page = wallPage(ctx);
+  else if (p === '/pipeline') page = pipelinePage(ctx);
   else if (p === '/onboard') page = onboardPage(ctx);
   else if (p === '/studio') page = studioPage(ctx);
   else if (p === '/create') page = createPage(ctx);
@@ -219,10 +257,11 @@ function renderPage() {
   else if (p === '/backups') page = backupsPage(ctx);
   else if (p === '/activity') page = activityPage(ctx);
   else if (p === '/host') page = hostPage(ctx);
-  else { crumbs([{ label: 'Overview' }]); page = fleetPage(ctx); }
+  else page = commandPage(ctx);
   state.page = page;
   clear(shell.main).append(page.el);
-  document.title = `${page.title || 'Fleet'} · DevX Control`;
+  dress(shell.main.parentElement, shell.main, p);
+  document.title = `${page.title || 'Overview'} - DevX Harbor`;
   paintChrome();
   window.scrollTo(0, 0);
   motion.page(shell.main); motion.decode(shell.main);
@@ -243,12 +282,24 @@ function start() {
   clear(root);
   shell = buildShell();
   root.append(shell.el);
-  state.assistant = mountAssistant();
+  state.assistant = mountVoice({ greet: !!state.justSignedIn }); state.justSignedIn = false;
   motion.shell(shell);
   refresh().then(() => { if (state.fleet) { renderPage(); if (me.admin) maybeSetup({ go }); } else shell.main.append(h('div', { class: 'banner' }, 'Could not load the fleet. Check the server logs.')); });
   clearInterval(state.timer); clearInterval(state.ticker);
   state.timer = setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 8000);
   state.ticker = setInterval(paintChrome, 5000);
+  // Harbormaster status in the top bar: is the outside watch still checking in?
+  const paintWatch = async () => {
+    if (!shell?.watch) return; if (!me.admin) { shell.watch.hidden = true; return; }
+    try {
+      const v = await api('/harbor/master'); const age = v.beat ? Date.now() - v.beat.t : null;
+      shell.watch.dataset.s = v.watching ? 'on' : 'off';
+      shell.watch.lastChild.textContent = v.watching ? `Watching, checked ${fmt.ago(v.beat.t)}` : v.beat ? `Watch stopped ${fmt.ago(v.beat.t)}` : 'Watch not set up';
+      shell.watch.title = v.watching ? 'Harbormaster is checking every project from outside' : 'Harbormaster has no outside check coming in';
+      void age;
+    } catch { /* member or offline */ }
+  };
+  clearInterval(state.watchTimer); paintWatch(); state.watchTimer = setInterval(() => { if (document.visibilityState === 'visible') paintWatch(); }, 60000);
 }
 
 async function showLogin(info) {
@@ -257,7 +308,7 @@ async function showLogin(info) {
   clearInterval(state.timer); clearInterval(state.ticker);
   state.page?.destroy?.(); state.page = null; shell = null; state.fleet = null;
   const s = info || await api('/session');
-  clear(root).append(loginView({ demo: s.demo, onDone: () => { boot(); } }));
+  clear(root).append(loginView({ demo: s.demo, onDone: () => { state.justSignedIn = true; boot(); } }));
 }
 
 async function boot() {

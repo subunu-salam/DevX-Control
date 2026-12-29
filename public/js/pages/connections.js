@@ -9,7 +9,7 @@ const head = (t, ...r) => h('div', { class: 'panel-head' }, h('h2', {}, t), h('s
 const GB = (b) => (b ? `${(b / 1073741824).toFixed(1)} GB` : '');
 
 export function connectionsPage(ctx) {
-  ctx.crumbs([{ label: 'Overview', href: '#/' }, { label: 'Connections' }]);
+  ctx.crumbs([{ label: 'Command center', href: '#/' }, { label: 'Connections' }]);
   const host = h('div', { class: 'stack' });
   let es = null;
 
@@ -50,7 +50,7 @@ export function connectionsPage(ctx) {
   function dnsPanel(c) {
     const have = c.dns || {};
     const list = h('div', { class: 'row wrap', style: { gap: '6px' } });
-    const paintDomains = (r) => { clear(list); (r.domains || []).forEach((d) => list.append(h('span', { class: 'chip' }, `${d.name} · ${d.provider}`))); Object.values(r.errors || {}).forEach((e) => list.append(h('div', { class: 'banner warn', style: { margin: 0, width: '100%' } }, icon('alert'), h('span', {}, e)))); if (!(r.domains || []).length && !Object.keys(r.errors || {}).length) list.append(h('span', { class: 'muted small' }, 'No domains found in the connected accounts.')); };
+    const paintDomains = (r) => { clear(list); (r.domains || []).forEach((d) => list.append(h('span', { class: 'chip' }, `${d.name}, ${d.provider}`))); Object.values(r.errors || {}).forEach((e) => list.append(h('div', { class: 'banner warn', style: { margin: 0, width: '100%' } }, icon('alert'), h('span', {}, e)))); if (!(r.domains || []).length && !Object.keys(r.errors || {}).length) list.append(h('span', { class: 'muted small' }, 'No domains found in the connected accounts.')); };
     if (have.cloudflare || have.godaddy) api('/dns/domains').then(paintDomains).catch((e) => clear(list).append(h('div', { class: 'banner bad' }, e.message)));
     const cfTok = h('input', { class: 'field mono', type: 'password', autocomplete: 'off', placeholder: have.cloudflare ? 'Saved. Paste a new token to replace it' : 'Cloudflare API token', 'aria-label': 'Cloudflare API token' });
     const gdKey = h('input', { class: 'field mono', autocomplete: 'off', placeholder: 'GoDaddy key', 'aria-label': 'GoDaddy key' });
@@ -58,7 +58,7 @@ export function connectionsPage(ctx) {
     const save = (p, body, clearFns) => async () => { try { const r = await api(`/connections/dns/${p}`, { method: 'PUT', body }); forgetDomains(); toast(`${p === 'cloudflare' ? 'Cloudflare' : 'GoDaddy'} connected`, 'ok'); clearFns.forEach((f) => { f.value = ''; }); load(); return r; } catch (e) { toast(e.message, 'bad'); } };
     const off = (p) => actionBtn({ ic: 'x', label: 'Disconnect', cls: 'danger', onClick: async () => { if (!(await confirmDialog({ title: `Disconnect ${p}?`, body: 'Existing DNS records stay as they are. New apps will not get records automatically.', confirm: 'Disconnect', danger: true }))) return; await api(`/connections/dns/${p}`, { method: 'DELETE' }); load(); } });
     return h('section', { class: 'panel hud' }, head('Domains and DNS', tag(have.cloudflare || have.godaddy ? 'ok' : 'warn', have.cloudflare || have.godaddy ? 'connected' : 'optional')), h('div', { class: 'pad-form stack' },
-      h('p', { class: 'muted' }, 'Connect Cloudflare and/or GoDaddy. When you onboard an app, DevX Control suggests a URL on one of your domains, creates the DNS record that points it at this server, and adds the Caddy route and HTTPS certificate.'),
+      h('p', { class: 'muted' }, 'Connect Cloudflare and/or GoDaddy. When you onboard an app, DevX Harbor suggests a URL on one of your domains, creates the DNS record that points it at this server, and adds the Caddy route and HTTPS certificate.'),
       list,
       h('div', { class: 'cols eq' },
         h('div', { class: 'stack' }, h('b', {}, 'Cloudflare'), h('p', { class: 'muted small' }, 'My Profile, API Tokens, Create Token. Permissions: Zone Read and DNS Edit, on the zones you want to use.'), cfTok,
@@ -66,6 +66,26 @@ export function connectionsPage(ctx) {
         h('div', { class: 'stack' }, h('b', {}, 'GoDaddy'), h('p', { class: 'muted small' }, 'developer.godaddy.com, Keys, Create New API Key (Production). GoDaddy only allows this for accounts with enough domains.'), gdKey, gdSec,
           h('div', { class: 'row wrap' }, actionBtn({ ic: 'check', label: 'Save and check', cls: 'primary', onClick: async () => { if (!gdKey.value.trim() || !gdSec.value.trim()) { toast('Enter the key and the secret', 'bad'); return; } await save('godaddy', { key: gdKey.value, secret: gdSec.value }, [gdKey, gdSec])(); } }), have.godaddy && off('godaddy')))),
       ));
+  }
+
+  // A second AI on a different key, used when the main one is busy or out of quota.
+  function backupAi(c) {
+    const cur = c.llmFallback || {};
+    const base = h('input', { class: 'field mono', value: cur.baseUrl || '', placeholder: 'https://api.groq.com/openai/v1', 'aria-label': 'Backup endpoint' });
+    const model = h('input', { class: 'field mono', value: cur.model || '', placeholder: 'model name', 'aria-label': 'Backup model' });
+    const key = h('input', { class: 'field mono', type: 'password', autocomplete: 'off', placeholder: cur.hasKey ? 'saved (leave empty to keep)' : 'API key', 'aria-label': 'Backup API key' });
+    const result = h('div');
+    const presets = c.presets.filter((p) => ['groq', 'gemini', 'openrouter', 'openai'].includes(p.id));
+    return h('div', { class: 'stack' }, h('hr'),
+      h('div', { class: 'row' }, h('b', {}, 'Backup AI'), tag(c.llmFallback ? 'ok' : 'idle', c.llmFallback ? cur.model : 'none')),
+      h('p', { class: 'muted small' }, 'Used when the main AI is busy or out of quota, so Harbormaster keeps answering. A free Groq key is a good backup for Gemini.'),
+      h('div', { class: 'row wrap' }, presets.map((p) => h('button', { class: 'btn sm', onclick: () => { base.value = p.baseUrl; model.value = p.model; key.placeholder = 'paste the API key'; toast(p.note, 'info'); } }, p.name))),
+      h('label', { class: 'lbl' }, 'Endpoint', base), h('label', { class: 'lbl' }, 'Model', model), h('label', { class: 'lbl' }, 'API key', key),
+      h('div', { class: 'row wrap' },
+        actionBtn({ ic: 'check', label: 'Save backup', cls: 'primary', onClick: async () => { try { await api('/connections/llm-backup', { method: 'PUT', body: { baseUrl: base.value, model: model.value, apiKey: key.value } }); toast('Backup AI saved', 'ok'); load(); } catch (e) { toast(e.message, 'bad'); } } }),
+        c.llmFallback && actionBtn({ ic: 'bolt', label: 'Test backup', onClick: async () => { clear(result); try { const r = await api('/connections/llm-backup/test', { method: 'POST' }); result.append(h('div', { class: 'banner ok', style: { margin: 0 } }, icon('check'), h('span', {}, `${r.model} answered in ${(r.ms / 1000).toFixed(1)} s: "${r.reply}"`))); } catch (e) { result.append(h('div', { class: 'banner bad', style: { margin: 0 } }, icon('alert'), h('span', {}, e.message))); } } }),
+        c.llmFallback && actionBtn({ ic: 'x', label: 'Remove backup', cls: 'danger', onClick: async () => { await api('/connections/llm-backup', { method: 'DELETE' }); load(); } })),
+      result);
   }
 
   function aiPanel(c) {
@@ -90,6 +110,7 @@ export function connectionsPage(ctx) {
       h('label', { class: 'lbl' }, 'Endpoint', base), h('label', { class: 'lbl' }, 'Model', model, dl), h('label', { class: 'lbl' }, 'API key', key),
       h('div', { class: 'row wrap' }, actionBtn({ ic: 'check', label: 'Save', cls: 'primary', onClick: async () => { try { await api('/connections/llm', { method: 'PUT', body: { baseUrl: base.value, model: model.value, apiKey: key.value } }); toast('AI model saved', 'ok'); load(); } catch (e) { toast(e.message, 'bad'); } } }), test,
         c.llm && actionBtn({ ic: 'x', label: 'Remove', cls: 'danger', onClick: async () => { await api('/connections/llm', { method: 'DELETE' }); load(); } })), result,
+      backupAi(c),
       ...(c.noDocker ? [] : [h('hr'), h('b', {}, 'Run a free model on this server'), h('p', { class: 'muted small' }, `Private and free, but slower and weaker than a hosted 70B model. ${c.ollama.installed ? `Ollama is ${c.ollama.state}.` : ''}`), model7, h('div', { class: 'row' }, install), log])));
   }
 
